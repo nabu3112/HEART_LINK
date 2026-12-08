@@ -1,0 +1,51 @@
+package com.example.heartlink;
+
+import com.example.heartlink.common.security.JwtService;
+import com.example.heartlink.entity.User;
+import com.example.heartlink.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.List;
+
+/**
+ * Shared base for Phase 2 integration tests. Opt-in (HEARTLINK_DB_TESTS=true) and uses only the
+ * disposable PostgreSQL from docker-compose.test.yml (port 55432). Before every test all tables are
+ * emptied, whichever tables the current branch happens to have, so tests do not depend on each other.
+ */
+@EnabledIfEnvironmentVariable(named = "HEARTLINK_DB_TESTS", matches = "true")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:postgresql://localhost:55432/heartlink_test",
+        "spring.datasource.username=postgres", "spring.datasource.password=test",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "app.jwt.secret=phase1-test-secret-at-least-32-bytes-long"
+})
+public abstract class AbstractDbTest {
+    @Autowired protected JdbcTemplate jdbc;
+    @Autowired protected UserRepository users;
+    @Autowired protected JwtService jwt;
+
+    @BeforeEach
+    void cleanAllTables() {
+        List<String> tables = jdbc.queryForList(
+                "select tablename from pg_tables where schemaname = 'public' and tablename <> 'flyway_schema_history'",
+                String.class);
+        if (!tables.isEmpty()) {
+            jdbc.execute("truncate table " + String.join(",", tables) + " restart identity cascade");
+        }
+    }
+
+    protected Long user(String name) {
+        return users.saveAndFlush(User.builder().email(name + "@example.com")
+                .name(name).bio("bio").passwordHash("unused-in-token-auth-tests").build()).getId();
+    }
+
+    protected String auth(Long id) { return "Bearer " + jwt.issue(id); }
+
+    protected long count(String table) {
+        return jdbc.queryForObject("select count(*) from " + table, Long.class);
+    }
+}
