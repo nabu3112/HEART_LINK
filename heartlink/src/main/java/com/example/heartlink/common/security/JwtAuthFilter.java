@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -18,6 +19,7 @@ import java.util.Optional;
  * Requires "Authorization: Bearer &lt;jwt&gt;" and exposes the user id as {@link CurrentUser#ID}.
  */
 @Component
+@Order(10) // rate limiting (20) and the swipe bulkhead (30) run after authentication
 public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String PROTECTED_PREFIX = "/api/v1/";
     private static final String PUBLIC_PREFIX = "/api/v1/auth/";
