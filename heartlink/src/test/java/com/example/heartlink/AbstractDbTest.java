@@ -3,8 +3,9 @@ package com.example.heartlink;
 import com.example.heartlink.common.security.JwtService;
 import com.example.heartlink.entity.User;
 import com.example.heartlink.repository.UserRepository;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,14 +17,20 @@ import java.util.List;
  * disposable PostgreSQL from docker-compose.test.yml (port 55432). Before every test all tables are
  * emptied, whichever tables the current branch happens to have, so tests do not depend on each other.
  */
-@EnabledIfEnvironmentVariable(named = "HEARTLINK_DB_TESTS", matches = "true")
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:postgresql://localhost:55432/heartlink_test",
         "spring.datasource.username=postgres", "spring.datasource.password=test",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.flyway.enabled=true",
         "app.jwt.secret=phase1-test-secret-at-least-32-bytes-long"
 })
 public abstract class AbstractDbTest {
+    /** Runs before the Spring context is created, and is inherited by every subclass (a class-level condition annotation is not). */
+    @BeforeAll
+    static void requireOptIn() {
+        Assumptions.assumeTrue("true".equals(System.getenv("HEARTLINK_DB_TESTS")),
+                "set HEARTLINK_DB_TESTS=true and start docker-compose.test.yml to run database tests");
+    }
+
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected UserRepository users;
     @Autowired protected JwtService jwt;
