@@ -20,15 +20,17 @@ public class RecommendationController {
     }
 
     @GetMapping
-    @Operation(summary = "Danh sách hồ sơ chưa quẹt", description = "Loại chính mình và hồ sơ đã like/pass. Sắp xếp theo ID.")
+    @Operation(summary = "Danh sách hồ sơ chưa quẹt", description = "Loại chính mình và hồ sơ đã like/pass. Sắp xếp theo ID; dùng next_cursor để lấy trang tiếp.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Danh sách hồ sơ"),
-            @ApiResponse(responseCode = "400", description = "limit không hợp lệ"),
+            @ApiResponse(responseCode = "400", description = "limit hoặc cursor không hợp lệ"),
             @ApiResponse(responseCode = "401", description = "Chưa xác thực")
     })
     public RecommendationResponse list(
             @Parameter(hidden = true) @RequestAttribute(CurrentUser.ID) Long userId,
-            @Parameter(description = "Từ 1 đến 50, mặc định 20") @RequestParam(defaultValue = "20") int limit) {
-        return service.list(userId, limit);
+            @Parameter(description = "Từ 1 đến 50, mặc định 20") @RequestParam(defaultValue = "20") int limit,
+            @Parameter(description = "next_cursor của trang trước; bỏ trống để bắt đầu (server tự bỏ qua phần đã quẹt)")
+            @RequestParam(required = false) String cursor) {
+        return service.list(userId, limit, cursor);
     }
 }

@@ -18,12 +18,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("""
             select u from User u
-            where u.id <> :userId
+            where u.id > :afterId
+              and u.id <> :userId
               and not exists (select s.id from Swipe s
                               where s.swiper.id = :userId and s.target.id = u.id)
             order by u.id
             """)
-    List<User> findRecommendations(@Param("userId") Long userId, Pageable pageable);
+    List<User> findRecommendations(@Param("userId") Long userId, @Param("afterId") Long afterId, Pageable pageable);
 
     /** Call in ascending ID order inside the swipe transaction. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
