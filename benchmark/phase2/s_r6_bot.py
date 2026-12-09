@@ -1,0 +1,40 @@
+"""R6: a bot with a valid token vs. normal users.
+
+1. bot: one account swipes as fast as it can (expect most requests to get 429 once its bucket is empty).
+2. normal: 5.000 accounts at the Phase 1 rate (expect zero 429, i.e. no false positives).
+Usage: python s_r6_bot.py [duration_seconds]
+For the Redis-outage case stop the redis container halfway and check that swipes keep succeeding.
+"""
+import sys
+import lib
+
+DURATION = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+BOT = 40001
+NORMAL = list(range(20001, 25001))
+
+
+async def bot_worker(sess, rec, rng, i):
+    await lib.call(sess, rec, "bot", "POST", "/api/v1/swipes", BOT,
+                   {"target_id": rng.randint(1, 20000), "action": "pass"}, ok=(201, 409, 429))
+
+
+async def normal_worker(sess, rec, rng, i):
+    await lib.call(sess, rec, "normal", "POST", "/api/v1/swipes", rng.choice(NORMAL),
+                   {"target_id": rng.randint(1, 20000), "action": rng.choice(["like", "pass"])}, ok=(201, 409, 429))
+
+
+def run_once():
+    bot = lib.arun(lib.closed_loop(4, DURATION, 5, bot_worker))
+    normal = lib.arun(lib.closed_loop(16, DURATION, 5, normal_worker))
+    share = lambda xs: sum(1 for s in xs if s.status == 429) / max(1, len(xs))  # noqa: E731
+    return dict(bot_429_share=share(bot), bot_rps=len(bot) / DURATION,
+                normal_429_share=share(normal), normal_rps=len(normal) / DURATION,
+                normal_p95=lib.summarize([s for s in normal if s.status in (201, 409)], DURATION)["p95"])
+
+
+if __name__ == "__main__":
+    result = lib.repeat(run_once, 5)
+    lib.save_csv("r6_bot", result["_runs"])
+    for k, v in result.items():
+        if k != "_runs":
+            print(f"{k}: median={v['median']:.3f} min={v['min']:.3f} max={v['max']:.3f}")
