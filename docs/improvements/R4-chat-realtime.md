@@ -20,3 +20,8 @@ Phase 1 chat không có đẩy tin: client hỏi lại `GET /matches/{id}/messag
 
 ## 5. Đánh đổi
 Mỗi người dùng đang online giữ một kết nối mở (đã bị chặn trần bởi rate limit SSE). Sự kiện không đảm bảo giao đúng một lần nên client vẫn phải gọi lại lịch sử khi kết nối lại.
+
+## 6. Nhiều instance: `EventBus` qua Redis (lớp 2)
+Với hai instance sau nginx, người nhận có thể giữ kết nối SSE ở instance khác với instance xử lý request gửi. `RedisEventBus` publish sự kiện lên kênh `heartlink.events`; mọi instance đều subscribe và đẩy tới các kết nối cục bộ của mình (`LocalDelivery`). Bật bằng `app.redis.enabled=true` (profile `docker`); mặc định dùng `InProcessEventBus`. Nếu Redis không phản hồi, instance phát vẫn giao cho kết nối của chính nó (Circuit-breaker-style degrade), người ở instance khác lấy bù qua REST. Mã hóa sự kiện dùng chuỗi Base64 có phân cách (`EventCodec`), không dùng serialization của Java để tránh rủi ro giải mã dữ liệu lạ.
+
+Kiểm thử: `EventCodecTests` (không cần Redis); `RedisEventBusTests` (đặt `HEARTLINK_REDIS_TESTS=true`, Redis ở cổng 56379): sự kiện từ instance A tới cả A và B; Redis không tới được thì vẫn giao cục bộ.
