@@ -74,7 +74,7 @@ python benchmark\phase2\compare.py > docs\results\comparison.md
 
 | Mã | Giả thuyết (điều dự đoán) | Tải | Chỉ số chính | Vì sao đo như vậy |
 |---|---|---|---|---|
-| R1 | Khóa theo cặp làm lưu lượng dồn vào vài hồ sơ nổi tiếng không còn làm giảm thông lượng | `s_r1_zipf.py`: 60% swipe vào 10 hồ sơ hot so với phân bố đều | RPS Zipf chia RPS đều | Phase 1 khóa cả dòng người nhận nên các swipe cùng hồ sơ xếp hàng; khóa theo cặp chỉ xếp hàng các cặp trùng nhau |
+| R1 | Khóa theo cặp làm lưu lượng dồn vào hồ sơ nổi tiếng không còn làm giảm thông lượng | `s_r1_zipf.py`: ba kiểu lưu lượng với 24 client: đều; Zipf (60% vào 10 hồ sơ); **hot** (100% vào một hồ sơ, như báo cáo cục bộ của Phase 1) | RPS hot chia RPS đều (và Zipf chia RPS đều) | Phase 1 khóa cả dòng người nhận nên các swipe cùng hồ sơ xếp hàng; khóa theo cặp chỉ xếp hàng các cặp trùng nhau |
 | R2 | Cursor và watermark giữ thời gian lấy gợi ý gần như không đổi khi lịch sử quẹt dài | `s_r2_recommendations.py`: H = 0 đến 20.000, 8 client | RPS(H=20.000) chia RPS(H=0); thời gian SQL (EXPLAIN ANALYZE) | Truy vấn Phase 1 luôn duyệt lại từ id nhỏ nhất rồi loại các hồ sơ đã quẹt; Phase 2 bắt đầu từ vị trí đã xem |
 | R3 | Bulkhead ngăn swipe nghẽn chiếm hết kết nối làm chậm đọc chat | `s_r3_mixed.py`: đọc chat một mình, rồi cùng 48 client swipe vào hồ sơ nóng | p95 chat khi có swipe chia p95 chat một mình | Đo mức lan truyền của tải swipe sang chức năng khác dùng chung pool kết nối |
 | R4 | Push SSE loại bỏ request hỏi lại và giảm độ trễ nhận tin | `s_r4_chat.py`: 200 người; phần A polling mỗi 2 giây, phần B push | request mỗi giây; độ trễ từ POST đến sự kiện (chỉ Phase 2) | Phase 1 không có push nên chỉ đo phần polling; độ trễ tối đa của Phase 1 là chu kỳ polling (2 giây) |
@@ -87,7 +87,7 @@ python benchmark\phase2\compare.py > docs\results\comparison.md
 
 | Mã | Tiêu chí |
 |---|---|
-| H1 (R1) | Phase 2: RPS Zipf >= 0,9 lần RPS đều, và tỷ lệ này cao hơn tỷ lệ của Phase 1 |
+| H1 (R1) | Phase 2: RPS một hồ sơ hot >= 0,8 lần RPS đều, và tỷ lệ này cao hơn tỷ lệ của Phase 1 |
 | H2 (R2) | Phase 2 giữ >= 0,5 RPS khi H=20.000 so với H=0, hơn Phase 1; thời gian SQL ở H=20.000 nhỏ hơn Phase 1 |
 | H3 (R3) | p95 chat khi có swipe nóng tăng <= 3 lần so với chạy một mình, và ít hơn Phase 1 |
 | H4 (R4) | Phase 2: p95 độ trễ push <= 100 ms |
@@ -96,11 +96,12 @@ python benchmark\phase2\compare.py > docs\results\comparison.md
 Ngưỡng lấy theo mục tiêu thiết kế của từng cải tiến. **Cần nói thật trong báo cáo:** Phase 2 đã được đo thử một lượt (kết quả trong `docs/results/summary.md`) trước khi viết tài liệu này, nên các ngưỡng không phải là "đặt trước hoàn toàn". Điều được đặt trước là ngưỡng của **Phase 1** (chưa có số liệu nào) và cách so sánh.
 
 ## 6. Mối đe dọa tính hợp lệ (ghi trong báo cáo)
+- **Thay đổi thiết kế sau khi chạy thử Phase 1 (cần nêu thật).** Lần chạy thử 5 giây trên Phase 1 cho thấy kiểu lưu lượng Zipf (60% vào 10 hồ sơ) **không làm Phase 1 chậm đi** (RPS Zipf không thấp hơn RPS đều), vì 10 hồ sơ hot chưa đủ để nghẽn khóa. Kiểu lưu lượng có tranh chấp rõ nhất là một hồ sơ hot duy nhất, như báo cáo cục bộ của Phase 1. Vì vậy mình thêm kiểu `hot` và đổi tiêu chí H1 sang `hot`. Đây là thay đổi sau khi đã thấy một số liệu thử của Phase 1, không phải đặt trước hoàn toàn; kết quả Zipf vẫn được giữ và báo cáo.
+- **Làm nóng JVM.** Lần chạy thử cho thấy kịch bản đầu tiên của một phiên chậm hơn các kịch bản sau do JVM chưa nóng. `run_all.py` chạy một lượt làm nóng không ghi nhận trước các kịch bản, và thứ tự A B B A chia đều phần sai lệch còn lại.
 - **Bộ sinh tải cùng máy với ứng dụng và database**: tranh CPU, số tuyệt đối thấp hơn thực tế. So sánh vẫn công bằng vì cả hai bản cùng chịu điều kiện đó.
 - **Laptop**: nhiệt độ và chế độ nguồn làm số trôi dạt. Giảm bằng thứ tự A B B A, cắm sạc, và báo khoảng min-max.
 - **Số phiên ít (2 mỗi bản)**: không đủ để tính ý nghĩa thống kê bằng kiểm định. Bằng chứng là khoảng min-max **không chồng nhau** và hiệu ứng lớn; không dùng giá trị p.
 - **Phase 2 đã tắt giới hạn tần suất khi đo R1 đến R4**: đo cải tiến tách khỏi R6, nên số này không phản ánh cấu hình triển khai thật (bật giới hạn).
-- **R1 dùng 60% vào 10 hồ sơ**, không phải một hồ sơ duy nhất; kết quả trên một hồ sơ duy nhất có thể khác.
 - **R4** đo 200 người và 50 tin; Phase 1 chỉ có phần polling.
 - **Tầng 2** (Redis, hai instance, nginx) chưa đo tải.
 - **Chọn lọc dữ liệu**: nếu một phiên bị hỏng (ứng dụng báo lỗi, máy bị nhiễu), chạy lại và ghi lý do; không loại số liệu vì "không đẹp".

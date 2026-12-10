@@ -9,7 +9,7 @@ docs/experiments/DESIGN.md). Results go to results/<label>/*.csv and results/<la
 core = R1, R2, R3, R4, mixed. Start the app with rate limiting OFF for these on Phase 2
 (--app.ratelimit.enabled=false) so that 429 responses do not hide the effect being measured.
 r6   = R6 (bot). Start the Phase 2 app with rate limiting ON (the default). Phase 1 has no limiter.
-Every scenario is preceded by seed.py, so each one starts from the same data.
+A warm-up (not recorded) runs first. Every scenario is preceded by seed.py, so each one starts from the same data.
 """
 import argparse
 import json
@@ -70,6 +70,8 @@ def main():
 
     failed = []
     started = time.time()
+    if run([sys.executable, "seed.py"], env) != 0 or run([sys.executable, "warmup.py"], env) != 0:
+        sys.exit("seed or warm-up failed: is the benchmark database up and the application running?")
     for name, script, extra in scenarios:
         if run([sys.executable, "seed.py"], env) != 0:
             sys.exit("seed.py failed: is the benchmark database up?")

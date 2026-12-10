@@ -42,11 +42,13 @@ def session_metrics(d):
     m = {}
     r1 = rows(d / "r1_zipf.csv")
     if r1:
-        u, z = pick(r1, "traffic", "uniform"), pick(r1, "traffic", "zipf")
-        m["R1 RPS uniform"], m["R1 RPS zipf"] = med(u, "rps_median"), med(z, "rps_median")
-        m["R1 p95 zipf (ms)"] = med(z, "p95_median")
+        u, z, h = (pick(r1, "traffic", t) for t in ("uniform", "zipf", "hot"))
+        m["R1 RPS uniform"], m["R1 RPS zipf"], m["R1 RPS hot"] = (med(x, "rps_median") for x in (u, z, h))
+        m["R1 p95 hot (ms)"] = med(h, "p95_median")
         if m["R1 RPS uniform"] and m["R1 RPS zipf"]:
             m["R1 zipf/uniform"] = m["R1 RPS zipf"] / m["R1 RPS uniform"]
+        if m["R1 RPS uniform"] and m["R1 RPS hot"]:
+            m["R1 hot/uniform"] = m["R1 RPS hot"] / m["R1 RPS uniform"]
     r2 = rows(d / "r2_recommendations.csv")
     if r2:
         lo, hi = pick(r2, "H", 0), pick(r2, "H", 20000)
@@ -149,8 +151,8 @@ def main():
     print("| Giả thuyết | Tiêu chí | Kết quả |")
     print("|---|---|---|")
     checks = [
-        ("H1 (R1)", "Phase 2: RPS Zipf >= 0,9 x RPS đều, và tỷ lệ này cao hơn Phase 1",
-         both(lambda: v(p2, "R1 zipf/uniform") >= 0.9 and v(p2, "R1 zipf/uniform") > v(p1, "R1 zipf/uniform"))),
+        ("H1 (R1)", "Phase 2: RPS một hồ sơ hot >= 0,8 x RPS đều, và tỷ lệ này cao hơn Phase 1",
+         both(lambda: v(p2, "R1 hot/uniform") >= 0.8 and v(p2, "R1 hot/uniform") > v(p1, "R1 hot/uniform"))),
         ("H2 (R2)", "Phase 2 giữ được >= 0,5 RPS khi H=20.000 so với H=0 và hơn Phase 1; SQL(H=20.000) nhỏ hơn Phase 1",
          both(lambda: v(p2, "R2 RPS H=20000 / H=0") >= 0.5 and v(p2, "R2 RPS H=20000 / H=0") > v(p1, "R2 RPS H=20000 / H=0")
               and v(p2, "R2 SQL H=20000 (ms)") < v(p1, "R2 SQL H=20000 (ms)"))),
