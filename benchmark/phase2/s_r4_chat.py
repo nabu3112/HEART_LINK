@@ -60,8 +60,10 @@ async def push():
 
 
 if __name__ == "__main__":
+    import os
     rps = asyncio.run(polling())
-    delays = asyncio.run(push())
+    # Phase 1 has no message.created push: set HL_SKIP_PUSH=1 to measure polling only.
+    delays = [] if os.environ.get("HL_SKIP_PUSH") == "1" else asyncio.run(push())
     row = {"users": N, "poll_req_per_s": round(rps, 1),
            "push_delay_p50_ms": round(lib.percentile(delays, 50), 1) if delays else None,
            "push_delay_p95_ms": round(lib.percentile(delays, 95), 1) if delays else None,

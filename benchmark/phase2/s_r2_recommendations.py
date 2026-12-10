@@ -24,14 +24,26 @@ where u.id > %s and u.id <> %s
 order by u.id limit 20"""
 
 
+# Phase 1 has no feed_state table and always scans from the smallest id; Phase 2 starts at the watermark.
+EXPLAIN_FROM_ZERO = EXPLAIN
+
+
 def sql_ms(uid):
+    """Execution time of the recommendation query the running build would use (EXPLAIN ANALYZE).
+
+    Phase 2 build (table feed_state exists): start at the user's watermark. Phase 1 build: start at 0.
+    """
     import psycopg2
     conn = psycopg2.connect(DSN)
     try:
         cur = conn.cursor()
-        cur.execute("select coalesce(max(scan_from_id), 0) from feed_state where user_id = %s", (uid,))
-        start = cur.fetchone()[0]
-        cur.execute(EXPLAIN, (start, uid, uid))
+        cur.execute("select to_regclass('public.feed_state') is not null")
+        if cur.fetchone()[0]:
+            cur.execute("select coalesce(max(scan_from_id), 0) from feed_state where user_id = %s", (uid,))
+            start = cur.fetchone()[0]
+        else:
+            start = 0
+        cur.execute(EXPLAIN_FROM_ZERO, (start, uid, uid))
         return cur.fetchone()[0][0]["Execution Time"]
     finally:
         conn.close()

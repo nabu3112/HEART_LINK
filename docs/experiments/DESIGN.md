@@ -1,0 +1,106 @@
+# Thiết kế thực nghiệm so sánh trước và sau (Phase 1 và Phase 2)
+
+Mục tiêu: có số liệu **cùng máy, cùng dữ liệu, cùng script** cho hai bản của hệ thống, để trả lời từng cải tiến có thật sự hiệu quả không.
+Phase 1 là commit `6703b4f` (nhánh `main` của repo gốc). Phase 2 là bản có đủ các cải tiến R1 đến R6.
+
+## 1. Nguyên tắc
+1. **Một biến thay đổi duy nhất: bản build** (Phase 1 hay Phase 2). Mọi thứ khác giữ cố định (mục 2).
+2. **So sánh trên cùng một máy.** Số tuyệt đối của hai máy khác nhau không so sánh được; chỉ so sánh Phase 1 và Phase 2 đo trên máy này, và so theo tỷ lệ.
+3. **Đo xen kẽ theo thứ tự A B B A** (Phase 1, Phase 2, Phase 2, Phase 1) để trôi dạt của máy (nhiệt độ, tác vụ nền, bộ nhớ đệm) chia đều cho cả hai bên, không dồn vào một bên.
+4. **Lặp lại.** Mỗi script tự lặp 5 lần và báo median; mỗi bản có 2 phiên, tức 10 lần đo cho mỗi chỉ số. Báo cáo ghi median và khoảng min-max.
+5. **Tiêu chí chấp nhận đặt trước khi đọc số Phase 1** (mục 5).
+
+## 2. Biến và điều kiện cố định
+
+| | Giá trị |
+|---|---|
+| Biến độc lập | Bản build: `phase1` hoặc `phase2` |
+| Biến phụ thuộc | RPS, p50/p95/p99, tỷ lệ 429, thời gian SQL, độ trễ push (mục 4) |
+| Cố định | Máy, JVM `-Xms1g -Xmx2g`, PostgreSQL 16 `shared_buffers=512MB` `max_connections=200`, Hikari mặc định (10), dữ liệu từ `seed.py` (50.000 người dùng, 1.000 match, `ANALYZE`), cùng số client và thời lượng, cùng script |
+| Giới hạn tần suất (R6) | **Tắt** ở R1 đến R4 và mixed trên Phase 2 (`--app.ratelimit.enabled=false`) để 429 không che kết quả. **Bật** ở R6. |
+| Không có Redis, không nginx | Tầng 1 (một instance). Tầng 2 chỉ kiểm bằng test. |
+| Ghi lại | CPU của ứng dụng, database và bộ sinh tải khi đang đo (Task Manager); nếu bộ sinh tải chiếm gần hết CPU thì số liệu bị chặn bởi client |
+
+## 3. Quy trình chạy
+
+Mỗi **phiên** gồm: tạo database mới, chạy ứng dụng của bản đó, chạy `run_all.py`, tắt ứng dụng. Thứ tự các phiên: `phase1-s1`, `phase2-s1`, `phase2-s2`, `phase1-s2`.
+
+**Chuẩn bị một lần.** Build Phase 1 ở thư mục riêng (từ thư mục gốc của repo, nơi có commit `6703b4f`):
+
+```powershell
+git worktree add ..\phase1 6703b4f
+cd ..\phase1\heartlink
+.\mvnw.cmd clean package -DskipTests
+```
+
+Build Phase 2 như bình thường (`cd heartlink` rồi `.\mvnw.cmd clean package -DskipTests`). Cài `pip install aiohttp psycopg2-binary pyjwt`.
+
+**Database mới cho mỗi phiên.** Phase 1 tạo bảng bằng Hibernate, Phase 2 bằng Flyway, nên **phải xóa database giữa hai bản**:
+
+```powershell
+docker rm -f hl-bench-db
+docker run -d --name hl-bench-db -p 5432:5432 -e POSTGRES_DB=heartlink -e POSTGRES_PASSWORD=123456 postgres:16-alpine -c shared_buffers=512MB -c max_connections=200
+```
+
+**Phiên Phase 1** (tab 1 chạy ứng dụng, tab 2 chạy đo):
+
+```powershell
+# tab 1, trong ..\phase1\heartlink
+java -Xms1g -Xmx2g -jar target\heartlink-0.0.1-SNAPSHOT.jar
+# tab 2, trong thư mục gốc của repo Phase 2, sau khi thấy "Started HeartlinkApplication"
+python benchmark\phase2\run_all.py phase1-s1
+```
+
+**Phiên Phase 2** gồm hai lần chạy ứng dụng vì R6 cần giới hạn tần suất bật:
+
+```powershell
+# tab 1
+java -Xms1g -Xmx2g -jar target\heartlink-0.0.1-SNAPSHOT.jar --app.ratelimit.enabled=false
+# tab 2
+python benchmark\phase2\run_all.py phase2-s1 --only core
+# tắt ứng dụng (Ctrl+C), chạy lại không có cờ, rồi:
+python benchmark\phase2\run_all.py phase2-s1 --only r6
+```
+
+Chạy thử nhanh: thêm `--duration 15`. Ước lượng thời gian: khoảng 40 đến 50 phút cho phần `core` và 7 phút cho `r6`, tức khoảng 3 giờ cho cả bốn phiên (con số ước lượng, bạn đo lại lần chạy đầu). Trong lúc đo **không làm việc gì khác trên máy**, cắm sạc, tắt chế độ tiết kiệm pin.
+
+**Tổng hợp:**
+
+```powershell
+python benchmark\phase2\compare.py > docs\results\comparison.md
+```
+
+## 4. Các thí nghiệm
+
+| Mã | Giả thuyết (điều dự đoán) | Tải | Chỉ số chính | Vì sao đo như vậy |
+|---|---|---|---|---|
+| R1 | Khóa theo cặp làm lưu lượng dồn vào vài hồ sơ nổi tiếng không còn làm giảm thông lượng | `s_r1_zipf.py`: 60% swipe vào 10 hồ sơ hot so với phân bố đều | RPS Zipf chia RPS đều | Phase 1 khóa cả dòng người nhận nên các swipe cùng hồ sơ xếp hàng; khóa theo cặp chỉ xếp hàng các cặp trùng nhau |
+| R2 | Cursor và watermark giữ thời gian lấy gợi ý gần như không đổi khi lịch sử quẹt dài | `s_r2_recommendations.py`: H = 0 đến 20.000, 8 client | RPS(H=20.000) chia RPS(H=0); thời gian SQL (EXPLAIN ANALYZE) | Truy vấn Phase 1 luôn duyệt lại từ id nhỏ nhất rồi loại các hồ sơ đã quẹt; Phase 2 bắt đầu từ vị trí đã xem |
+| R3 | Bulkhead ngăn swipe nghẽn chiếm hết kết nối làm chậm đọc chat | `s_r3_mixed.py`: đọc chat một mình, rồi cùng 48 client swipe vào hồ sơ nóng | p95 chat khi có swipe chia p95 chat một mình | Đo mức lan truyền của tải swipe sang chức năng khác dùng chung pool kết nối |
+| R4 | Push SSE loại bỏ request hỏi lại và giảm độ trễ nhận tin | `s_r4_chat.py`: 200 người; phần A polling mỗi 2 giây, phần B push | request mỗi giây; độ trễ từ POST đến sự kiện (chỉ Phase 2) | Phase 1 không có push nên chỉ đo phần polling; độ trễ tối đa của Phase 1 là chu kỳ polling (2 giây) |
+| R6 | Giới hạn tần suất chặn bot có token hợp lệ nhưng không chặn người dùng thường | `s_r6_bot.py`: 1 bot chạy hết tốc độ cùng 5.000 tài khoản thường | tỷ lệ 429 của bot và của người dùng thường; p95 người dùng thường | Phase 1 không có giới hạn: bot dùng chung tài nguyên với người dùng thường |
+| Tổng | Các cải tiến không làm hỏng nhau khi chạy cùng lúc | `s_mixed_final.py`: đọc chat, gợi ý, swipe trên hồ sơ nóng | RPS và p95 của từng loại | Kiểm tra hồi quy cuối |
+
+**Thí nghiệm bổ sung (tách riêng R3, tùy chọn).** Chạy `s_r3_mixed.py` trên Phase 2 với `--app.bulkhead.swipe.max-concurrent=1000` (bulkhead gần như không giới hạn) rồi so với mặc định (6). Cách này tách tác dụng riêng của bulkhead khỏi tác dụng của khóa theo cặp (R1), vì so sánh Phase 1 và Phase 2 gộp cả hai cải tiến.
+
+## 5. Tiêu chí chấp nhận (`compare.py` in sẵn kết quả)
+
+| Mã | Tiêu chí |
+|---|---|
+| H1 (R1) | Phase 2: RPS Zipf >= 0,9 lần RPS đều, và tỷ lệ này cao hơn tỷ lệ của Phase 1 |
+| H2 (R2) | Phase 2 giữ >= 0,5 RPS khi H=20.000 so với H=0, hơn Phase 1; thời gian SQL ở H=20.000 nhỏ hơn Phase 1 |
+| H3 (R3) | p95 chat khi có swipe nóng tăng <= 3 lần so với chạy một mình, và ít hơn Phase 1 |
+| H4 (R4) | Phase 2: p95 độ trễ push <= 100 ms |
+| H5 (R6) | Phase 2: bot bị 429 >= 95%, người dùng thường bị 429 <= 1%; Phase 1: bot không bị chặn (< 5%) |
+
+Ngưỡng lấy theo mục tiêu thiết kế của từng cải tiến. **Cần nói thật trong báo cáo:** Phase 2 đã được đo thử một lượt (kết quả trong `docs/results/summary.md`) trước khi viết tài liệu này, nên các ngưỡng không phải là "đặt trước hoàn toàn". Điều được đặt trước là ngưỡng của **Phase 1** (chưa có số liệu nào) và cách so sánh.
+
+## 6. Mối đe dọa tính hợp lệ (ghi trong báo cáo)
+- **Bộ sinh tải cùng máy với ứng dụng và database**: tranh CPU, số tuyệt đối thấp hơn thực tế. So sánh vẫn công bằng vì cả hai bản cùng chịu điều kiện đó.
+- **Laptop**: nhiệt độ và chế độ nguồn làm số trôi dạt. Giảm bằng thứ tự A B B A, cắm sạc, và báo khoảng min-max.
+- **Số phiên ít (2 mỗi bản)**: không đủ để tính ý nghĩa thống kê bằng kiểm định. Bằng chứng là khoảng min-max **không chồng nhau** và hiệu ứng lớn; không dùng giá trị p.
+- **Phase 2 đã tắt giới hạn tần suất khi đo R1 đến R4**: đo cải tiến tách khỏi R6, nên số này không phản ánh cấu hình triển khai thật (bật giới hạn).
+- **R1 dùng 60% vào 10 hồ sơ**, không phải một hồ sơ duy nhất; kết quả trên một hồ sơ duy nhất có thể khác.
+- **R4** đo 200 người và 50 tin; Phase 1 chỉ có phần polling.
+- **Tầng 2** (Redis, hai instance, nginx) chưa đo tải.
+- **Chọn lọc dữ liệu**: nếu một phiên bị hỏng (ứng dụng báo lỗi, máy bị nhiễu), chạy lại và ghi lý do; không loại số liệu vì "không đẹp".

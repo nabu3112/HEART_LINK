@@ -15,7 +15,7 @@ from pathlib import Path
 
 BASE = os.environ.get("HL_BASE", "http://localhost:8080")
 JWT_SECRET = os.environ.get("JWT_SECRET", "heartlink-dev-secret-change-me-please-32b")
-RESULTS = Path(__file__).parent / "results"
+RESULTS = Path(os.environ.get("HL_RESULTS") or Path(__file__).parent / "results")   # run_all.py sets HL_RESULTS per session
 
 
 @dataclass
