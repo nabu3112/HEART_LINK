@@ -4,47 +4,47 @@ Phase 1: 2 phiên; Phase 2: 2 phiên. Ô có dạng `median (min-max giữa các
 
 | Chỉ số | Phase 1 | Phase 2 | Phase 2 / Phase 1 | Khoảng dao động chồng nhau? |
 |---|---|---|---|---|
-| R1 RPS uniform | 959 (826-1.09e+03) | 648 (593-702) | 0.675 | không |
-| R1 RPS zipf | 663 (590-737) | 674 (626-722) | 1.02 | có |
-| R1 RPS hot | 315 (230-401) | 684 (639-729) | 2.17 | không |
-| R1 p95 hot (ms) | 144 (80.5-207) | 50.1 (39.3-60.9) | 0.348 | không |
-| R1 zipf/uniform | 0.694 (0.674-0.715) | 1.04 (1.03-1.06) | 1.5 | không |
-| R1 hot/uniform | 0.322 (0.278-0.367) | 1.06 (1.04-1.08) | 3.28 | không |
-| R2 RPS H=0 | 1,153 (1,021-1,286) | 711 (703-720) | 0.617 | không |
-| R2 RPS H=20000 | 480 (468-492) | 487 (479-494) | 1.01 | có |
-| R2 p95 H=20000 (ms) | 20.6 (19.2-22) | 22.8 (21.7-23.9) | 1.11 | có |
-| R2 SQL H=20000 (ms) | 9.19 (9.16-9.23) | 3.67 (3.41-3.94) | 0.4 | không |
-| R2 RPS H=20000 / H=0 | 0.42 (0.382-0.458) | 0.685 (0.666-0.703) | 1.63 | không |
-| R3 chat p95 alone (ms) | 11 (8.4-13.7) | 8.77 (8.64-8.91) | 0.796 | có |
-| R3 chat p95 with swipes (ms) | 131 (107-155) | 15.7 (15.5-15.9) | 0.12 | không |
-| R3 swipe p95 (ms) | 151 (131-171) | 129 (122-135) | 0.854 | có |
-| R3 swipe RPS | 485 (456-514) | 459 (448-470) | 0.946 | có |
-| R3 chat p95 with / alone | 12 (11.3-12.7) | 1.79 (1.78-1.79) | 0.149 | không |
-| R4 polling req/s (200 users) | 93.5 (93.4-93.6) | 93.6 (93.4-93.7) | 1 | có |
-| R4 push delay p50 (ms) | n/a | 8.7 (7.3-10.1) | n/a | n/a |
-| R4 push delay p95 (ms) | n/a | 13.4 (12-14.8) | n/a | n/a |
+| R1 RPS uniform | 902 (827-976) | 742 (712-771) | 0.823 | không |
+| R1 RPS zipf | 654 (525-783) | 780 (776-784) | 1.19 | có |
+| R1 RPS hot | 314 (246-382) | 792 (787-796) | 2.52 | không |
+| R1 p95 hot (ms) | 108 (75.9-141) | 35.4 (35-35.9) | 0.327 | không |
+| R1 zipf/uniform | 0.743 (0.538-0.947) | 1.05 (1.01-1.1) | 1.42 | không |
+| R1 hot/uniform | 0.357 (0.253-0.462) | 1.07 (1.03-1.11) | 2.99 | không |
+| R2 RPS H=0 | 967 (565-1.37e+03) | 735 (724-746) | 0.76 | có |
+| R2 RPS H=20000 | 428 (354-502) | 514 (512-515) | 1.2 | không |
+| R2 p95 H=20000 (ms) | 22.9 (18.8-27) | 21 (20.9-21) | 0.918 | có |
+| R2 SQL H=20000 (ms) | 10.6 (9.22-11.9) | 3.23 (3.22-3.24) | 0.306 | không |
+| R2 RPS H=20000 / H=0 | 0.496 (0.366-0.626) | 0.699 (0.686-0.711) | 1.41 | không |
+| R3 chat p95 alone (ms) | 9.29 (7.57-11) | 8.01 (7.96-8.05) | 0.862 | có |
+| R3 chat p95 with swipes (ms) | 109 (101-118) | 14 (13.9-14) | 0.128 | không |
+| R3 swipe p95 (ms) | 133 (117-148) | 127 (126-129) | 0.961 | có |
+| R3 swipe RPS | 535 (451-620) | 498 (497-499) | 0.93 | có |
+| R3 chat p95 with / alone | 12 (10.7-13.4) | 1.74 (1.74-1.75) | 0.145 | không |
+| R4 polling req/s (200 users) | 93.3 (93.3-93.3) | 95 (94.8-95.2) | 1.02 | không |
+| R4 push delay p50 (ms) | n/a | 8.1 (7-9.2) | n/a | n/a |
+| R4 push delay p95 (ms) | n/a | 15.6 (12.3-18.8) | n/a | n/a |
 | R6[4 bot clients] bot 429 share | 0 (0-0) | 0.995 (0.995-0.995) | n/a | không |
 | R6[4 bot clients] normal 429 share | 0 (0-0) | 0 (0-0) | n/a | có |
-| R6[4 bot clients] normal p95 with bot (ms) | 24.9 (22-27.9) | 30.6 (29.4-31.8) | 1.23 | không |
-| R6[4 bot clients] normal RPS with bot | 847 (780-915) | 635 (630-640) | 0.749 | không |
-| R6[4 bot clients] normal p95 alone (ms) | 20.8 (20.2-21.4) | 30.2 (29.9-30.4) | 1.45 | không |
-| R6[4 bot clients] normal RPS alone | 1,062 (1,006-1,119) | 700 (679-720) | 0.659 | không |
-| R6[4 bot clients] normal p95 with / alone | 1.09 (1.09-1.1) | 1.02 (1.01-1.03) | 0.934 | không |
-| R6[4 bot clients] normal RPS with / alone | 0.797 (0.776-0.818) | 0.908 (0.888-0.928) | 1.14 | không |
+| R6[4 bot clients] normal p95 with bot (ms) | 32.5 (28.9-36) | 28.4 (27.9-28.9) | 0.874 | không |
+| R6[4 bot clients] normal RPS with bot | 755 (701-810) | 675 (672-677) | 0.893 | không |
+| R6[4 bot clients] normal p95 alone (ms) | 23 (21.1-24.9) | 26.5 (26.3-26.7) | 1.15 | không |
+| R6[4 bot clients] normal RPS alone | 925 (834-1.02e+03) | 775 (767-783) | 0.838 | không |
+| R6[4 bot clients] normal p95 with / alone | 1.19 (1.14-1.24) | 1.06 (1.06-1.06) | 0.892 | không |
+| R6[4 bot clients] normal RPS with / alone | 0.819 (0.797-0.841) | 0.871 (0.865-0.877) | 1.06 | không |
 | R6[16 bot clients] bot 429 share | 0 (0-0) | 0.996 (0.996-0.996) | n/a | không |
 | R6[16 bot clients] normal 429 share | 0 (0-0) | 0 (0-0) | n/a | có |
-| R6[16 bot clients] normal p95 with bot (ms) | 42.7 (40.7-44.7) | 30 (30-30) | 0.702 | không |
-| R6[16 bot clients] normal RPS with bot | 460 (442-478) | 638 (637-640) | 1.39 | không |
-| R6[16 bot clients] normal p95 alone (ms) | 18.6 (17.4-19.7) | 28.2 (28.1-28.3) | 1.52 | không |
-| R6[16 bot clients] normal RPS alone | 1,085 (1,027-1,144) | 733 (728-737) | 0.675 | không |
-| R6[16 bot clients] normal p95 with / alone | 2.32 (2.28-2.36) | 1.07 (1.07-1.07) | 0.462 | không |
-| R6[16 bot clients] normal RPS with / alone | 0.424 (0.418-0.43) | 0.871 (0.868-0.874) | 2.06 | không |
-| Mixed chat_read p95 (ms) | 145 (113-177) | 26.4 (23.7-29.1) | 0.183 | không |
-| Mixed chat_read RPS | 89.2 (78.1-100) | 413 (358-469) | 4.63 | không |
-| Mixed reco p95 (ms) | 144 (111-177) | 30.6 (27.3-33.9) | 0.213 | không |
-| Mixed reco RPS | 90 (78.5-101) | 347 (301-393) | 3.86 | không |
-| Mixed swipe p95 (ms) | 176 (142-210) | 185 (161-209) | 1.05 | có |
-| Mixed swipe RPS | 369 (321-417) | 250 (214-285) | 0.677 | không |
+| R6[16 bot clients] normal p95 with bot (ms) | 40 (37.1-43) | 27.8 (27.6-28.1) | 0.696 | không |
+| R6[16 bot clients] normal RPS with bot | 477 (444-511) | 688 (683-692) | 1.44 | không |
+| R6[16 bot clients] normal p95 alone (ms) | 19.8 (16.3-23.3) | 25.5 (25.1-25.9) | 1.29 | không |
+| R6[16 bot clients] normal RPS alone | 1,035 (854-1,215) | 796 (790-802) | 0.769 | không |
+| R6[16 bot clients] normal p95 with / alone | 2.06 (1.84-2.27) | 1.1 (1.1-1.11) | 0.537 | không |
+| R6[16 bot clients] normal RPS with / alone | 0.47 (0.42-0.52) | 0.864 (0.863-0.865) | 1.84 | không |
+| Mixed chat_read p95 (ms) | 130 (115-145) | 30.6 (30.2-31) | 0.235 | không |
+| Mixed chat_read RPS | 92.5 (77.9-107) | 377 (372-382) | 4.08 | không |
+| Mixed reco p95 (ms) | 129 (115-143) | 37.1 (35.6-38.5) | 0.287 | không |
+| Mixed reco RPS | 92.2 (78-106) | 304 (289-319) | 3.3 | không |
+| Mixed swipe p95 (ms) | 163 (141-185) | 220 (211-228) | 1.35 | không |
+| Mixed swipe RPS | 380 (319-442) | 225 (217-233) | 0.591 | không |
 
 ## Kiểm tra tiêu chí chấp nhận (docs/experiments/DESIGN.md, mục 5)
 
