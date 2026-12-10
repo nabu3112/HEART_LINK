@@ -31,8 +31,9 @@ public class ChatService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Content must contain 1-2000 characters");
         }
         requireUser(userId);
+        // Authorize with a plain read first: only participants may queue for the row lock (A5).
+        requireParticipant(matches.findById(matchId).orElseThrow(this::notFound), userId);
         var match = matches.findByIdForMessage(matchId).orElseThrow(this::notFound);
-        requireParticipant(match, userId);
         var sender = match.getUserA().getId().equals(userId) ? match.getUserA() : match.getUserB();
         var message = messages.saveAndFlush(Message.builder().match(match).sender(sender)
                 .content(request.content()).createdAt(clock.instant()).build());
