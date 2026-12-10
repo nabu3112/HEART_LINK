@@ -30,11 +30,14 @@ public class SwipeController {
             @ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ hoặc tự quẹt"),
             @ApiResponse(responseCode = "401", description = "Chưa xác thực"),
             @ApiResponse(responseCode = "404", description = "Hồ sơ đích không tồn tại"),
-            @ApiResponse(responseCode = "409", description = "Đã quẹt hồ sơ này")
+            @ApiResponse(responseCode = "409", description = "Đã quẹt hồ sơ này (khi không dùng Idempotency-Key)"),
+            @ApiResponse(responseCode = "422", description = "Idempotency-Key đã dùng cho một yêu cầu khác")
     })
     public SwipeResponse swipe(
             @Parameter(hidden = true) @RequestAttribute(CurrentUser.ID) Long userId,
+            @Parameter(description = "Khóa do client sinh (1-64 ký tự [A-Za-z0-9_-]). Gửi lại cùng khóa và cùng nội dung sẽ nhận lại đúng kết quả lần đầu.")
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody SwipeRequest request) {
-        return service.swipe(userId, request);
+        return service.swipe(userId, request, idempotencyKey);
     }
 }

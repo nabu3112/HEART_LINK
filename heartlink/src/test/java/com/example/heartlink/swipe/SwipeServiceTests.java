@@ -19,11 +19,13 @@ class SwipeServiceTests {
     final UserRepository users = mock(UserRepository.class);
     final SwipeRepository swipes = mock(SwipeRepository.class);
     final MatchService matches = mock(MatchService.class);
-    final SwipeService service = new SwipeService(users, swipes, matches);
+    final PairLock pairLock = mock(PairLock.class);
+    final IdempotencyService idempotency = mock(IdempotencyService.class);
+    final SwipeService service = new SwipeService(users, swipes, matches, pairLock, idempotency);
 
     void givenUsers() {
-        when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(User.builder().id(1L).build()));
-        when(users.findByIdForUpdate(2L)).thenReturn(Optional.of(User.builder().id(2L).build()));
+        when(users.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).build()));
+        when(users.findById(2L)).thenReturn(Optional.of(User.builder().id(2L).build()));
         when(swipes.saveAndFlush(any())).thenAnswer(i -> {
             Swipe s = i.getArgument(0); s.setId(10L); return s;
         });
@@ -35,12 +37,13 @@ class SwipeServiceTests {
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("SELF_SWIPE"));
         assertThatThrownBy(() -> service.swipe(1L, new SwipeRequest(2L, "undo")))
                 .isInstanceOf(ApiException.class);
-        verifyNoInteractions(users, swipes, matches);
+        verifyNoInteractions(users, swipes, matches, pairLock);
     }
 
     @Test
     void missingTargetAndDeletedCallerHaveDifferentErrors() {
-        when(users.findByIdForUpdate(1L)).thenReturn(Optional.empty());
+        when(users.findById(2L)).thenReturn(Optional.of(User.builder().id(2L).build()));
+        when(users.findById(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.swipe(2L, new SwipeRequest(1L, "like")))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus().value()).isEqualTo(404));
         assertThatThrownBy(() -> service.swipe(1L, new SwipeRequest(2L, "like")))
@@ -69,7 +72,7 @@ class SwipeServiceTests {
     }
 
     @Test
-    void reverseLikeCreatesSortedPairAndLocksInAscendingOrder() {
+    void reverseLikeCreatesSortedPairAndTakesThePairLockBeforeReading() {
         givenUsers();
         when(swipes.existsBySwiperIdAndTargetIdAndAction(1L, 2L, SwipeAction.LIKE)).thenReturn(true);
         when(matches.createForMutualLike(any(), any())).thenAnswer(i -> {
@@ -82,9 +85,8 @@ class SwipeServiceTests {
         var result = service.swipe(2L, new SwipeRequest(1L, "like"));
         assertThat(result.match().id()).isEqualTo(20L);
         assertThat(result.match().withUserId()).isEqualTo(1L);
-        var order = inOrder(users, swipes);
-        order.verify(users).findByIdForUpdate(1L);
-        order.verify(users).findByIdForUpdate(2L);
+        var order = inOrder(pairLock, swipes);
+        order.verify(pairLock).acquire(2L, 1L);
         order.verify(swipes).existsBySwiperIdAndTargetId(2L, 1L);
     }
 }

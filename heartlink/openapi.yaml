@@ -132,6 +132,12 @@ paths:
     post:
       tags: [Swipes]
       summary: Like or pass a profile; returns a match when likes are mutual
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          description: Client-generated key (1-64 chars of A-Za-z0-9_-). Retrying with the same key and body returns the first response and changes nothing.
+          schema: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9_-]{1,64}$' }
       requestBody:
         required: true
         content:
@@ -163,6 +169,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: Idempotency-Key was already used for a different request
   /api/v1/matches:
     get:
       tags: [Matches]
