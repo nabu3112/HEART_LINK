@@ -244,6 +244,10 @@ paths:
         - in: query
           name: before
           schema: { type: integer, format: int64, minimum: 1 }
+        - in: query
+          name: after
+          description: Only messages with a larger id, oldest first. Use after a message.created push. Cannot be combined with before.
+          schema: { type: integer, format: int64, minimum: 0 }
       responses:
         '200':
           description: Message page
@@ -286,7 +290,7 @@ paths:
       summary: Subscribe to notification events using Server-Sent Events
       responses:
         '200':
-          description: Event stream; clients should also read notification history after reconnecting
+          description: Event stream (events match.created and message.created); clients should also read history after reconnecting. A client that falls behind is disconnected.
           content:
             text/event-stream:
               schema: { type: string, description: SSE events containing notification data JSON }
