@@ -2,6 +2,7 @@
 
 1. bot: one account swipes as fast as it can (expect most requests to get 429 once its bucket is empty).
 2. normal: 5.000 accounts at the Phase 1 rate (expect zero 429, i.e. no false positives).
+Normal users are measured twice per run: alone, and at the same time as the bot (the protection effect).
 Usage: python s_r6_bot.py [duration_seconds]
 For the Redis-outage case stop the redis container halfway and check that swipes keep succeeding.
 """
@@ -24,12 +25,22 @@ async def normal_worker(sess, rec, rng, i):
 
 
 def run_once():
-    bot = lib.arun(lib.closed_loop(4, DURATION, 5, bot_worker))
-    normal = lib.arun(lib.closed_loop(16, DURATION, 5, normal_worker))
+    """Normal users alone, then normal users WHILE the bot runs (same time), so the effect of the bot on them is measured."""
+    import asyncio
+    alone = lib.arun(lib.closed_loop(16, DURATION, 5, normal_worker))
+
+    async def together():
+        return await asyncio.gather(lib.closed_loop(4, DURATION, 5, bot_worker),
+                                    lib.closed_loop(16, DURATION, 5, normal_worker))
+    bot, normal = lib.arun(together())
     share = lambda xs: sum(1 for s in xs if s.status == 429) / max(1, len(xs))  # noqa: E731
+    ok = lambda xs: [s for s in xs if s.status in (201, 409)]  # noqa: E731
+    alone_stats = lib.summarize(ok(alone), DURATION)
+    with_bot = lib.summarize(ok(normal), DURATION)
     return dict(bot_429_share=share(bot), bot_rps=len(bot) / DURATION,
-                normal_429_share=share(normal), normal_rps=len(normal) / DURATION,
-                normal_p95=lib.summarize([s for s in normal if s.status in (201, 409)], DURATION)["p95"])
+                normal_429_share=share(normal), normal_rps=len(normal) / DURATION, normal_p95=with_bot["p95"],
+                normal_alone_rps=len(alone) / DURATION, normal_alone_p95=alone_stats["p95"],
+                normal_p95_ratio=with_bot["p95"] / alone_stats["p95"])
 
 
 if __name__ == "__main__":

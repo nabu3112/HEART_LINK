@@ -74,8 +74,11 @@ def session_metrics(d):
     if r6:
         m["R6 bot 429 share"] = med(r6, "bot_429_share")
         m["R6 normal 429 share"] = med(r6, "normal_429_share")
-        m["R6 normal p95 (ms)"] = med(r6, "normal_p95")
-        m["R6 normal RPS"] = med(r6, "normal_rps")
+        m["R6 normal p95 with bot (ms)"] = med(r6, "normal_p95")
+        m["R6 normal RPS with bot"] = med(r6, "normal_rps")
+        m["R6 normal p95 alone (ms)"] = med(r6, "normal_alone_p95")
+        m["R6 normal RPS alone"] = med(r6, "normal_alone_rps")
+        m["R6 normal p95 with / alone"] = med(r6, "normal_p95_ratio")
     mx = rows(d / "mixed_final.csv")
     for ep in ("chat_read", "reco", "swipe"):
         e = pick(mx, "endpoint", ep)
