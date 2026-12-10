@@ -71,14 +71,20 @@ def session_metrics(d):
         m["R4 push delay p50 (ms)"] = med(r4, "push_delay_p50_ms")
         m["R4 push delay p95 (ms)"] = med(r4, "push_delay_p95_ms")
     r6 = rows(d / "r6_bot.csv")
-    if r6:
-        m["R6 bot 429 share"] = med(r6, "bot_429_share")
-        m["R6 normal 429 share"] = med(r6, "normal_429_share")
-        m["R6 normal p95 with bot (ms)"] = med(r6, "normal_p95")
-        m["R6 normal RPS with bot"] = med(r6, "normal_rps")
-        m["R6 normal p95 alone (ms)"] = med(r6, "normal_alone_p95")
-        m["R6 normal RPS alone"] = med(r6, "normal_alone_rps")
-        m["R6 normal p95 with / alone"] = med(r6, "normal_p95_ratio")
+    for lvl in (4, 16):
+        rr = pick(r6, "bot_clients", lvl) if r6 and "bot_clients" in r6[0] else (r6 if lvl == 4 else [])
+        if not rr:
+            continue
+        t = f"R6[{lvl} bot clients] "
+        m[t + "bot 429 share"] = med(rr, "bot_429_share")
+        m[t + "normal 429 share"] = med(rr, "normal_429_share")
+        m[t + "normal p95 with bot (ms)"] = med(rr, "normal_p95")
+        m[t + "normal RPS with bot"] = med(rr, "normal_rps")
+        m[t + "normal p95 alone (ms)"] = med(rr, "normal_alone_p95")
+        m[t + "normal RPS alone"] = med(rr, "normal_alone_rps")
+        m[t + "normal p95 with / alone"] = med(rr, "normal_p95_ratio")
+        if m[t + "normal RPS with bot"] and m[t + "normal RPS alone"]:
+            m[t + "normal RPS with / alone"] = m[t + "normal RPS with bot"] / m[t + "normal RPS alone"]
     mx = rows(d / "mixed_final.csv")
     for ep in ("chat_read", "reco", "swipe"):
         e = pick(mx, "endpoint", ep)
@@ -163,9 +169,10 @@ def main():
          both(lambda: v(p2, "R3 chat p95 with / alone") <= 3 and v(p2, "R3 chat p95 with / alone") < v(p1, "R3 chat p95 with / alone"))),
         ("H4 (R4)", "Phase 2: p95 độ trễ push <= 100 ms (Phase 1 chờ tới 2.000 ms)",
          both(lambda: v(p2, "R4 push delay p95 (ms)") <= 100)),
-        ("H5 (R6)", "Phase 2: bot bị 429 >= 95%, người dùng thường bị 429 <= 1%; Phase 1: bot không bị chặn (< 5%)",
-         both(lambda: v(p2, "R6 bot 429 share") >= 0.95 and v(p2, "R6 normal 429 share") <= 0.01
-              and (v(p1, "R6 bot 429 share") is None or v(p1, "R6 bot 429 share") < 0.05))),
+        ("H5 (R6)", "Phase 2: bot 16 kết nối bị 429 >= 95%, người dùng thường bị 429 <= 1% ở cả hai mức bot; Phase 1: bot không bị chặn (< 5%)",
+         both(lambda: v(p2, "R6[16 bot clients] bot 429 share") >= 0.95
+              and v(p2, "R6[4 bot clients] normal 429 share") <= 0.01 and v(p2, "R6[16 bot clients] normal 429 share") <= 0.01
+              and (v(p1, "R6[16 bot clients] bot 429 share") is None or v(p1, "R6[16 bot clients] bot 429 share") < 0.05))),
     ]
     for name, rule, ok in checks:
         print(f"| {name} | {rule} | {verdict(ok)} |")

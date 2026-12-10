@@ -62,7 +62,7 @@ python benchmark\phase2\run_all.py phase2-s1 --only core
 python benchmark\phase2\run_all.py phase2-s1 --only r6
 ```
 
-Chạy thử nhanh: thêm `--duration 15`. Ước lượng thời gian: khoảng 40 đến 50 phút cho phần `core` và 7 phút cho `r6`, tức khoảng 3 giờ cho cả bốn phiên (con số ước lượng, bạn đo lại lần chạy đầu). Trong lúc đo **không làm việc gì khác trên máy**, cắm sạc, tắt chế độ tiết kiệm pin.
+Chạy thử nhanh: thêm `--duration 15`. Ước lượng thời gian: khoảng 35 phút cho phần `core` và 15 đến 17 phút cho `r6` (hai mức bot), tức khoảng 3,5 giờ cho cả bốn phiên (con số ước lượng, bạn đo lại lần chạy đầu). Trong lúc đo **không làm việc gì khác trên máy**, cắm sạc, tắt chế độ tiết kiệm pin.
 
 **Tổng hợp:**
 
@@ -78,7 +78,7 @@ python benchmark\phase2\compare.py > docs\results\comparison.md
 | R2 | Cursor và watermark giữ thời gian lấy gợi ý gần như không đổi khi lịch sử quẹt dài | `s_r2_recommendations.py`: H = 0 đến 20.000, 8 client | RPS(H=20.000) chia RPS(H=0); thời gian SQL (EXPLAIN ANALYZE) | Truy vấn Phase 1 luôn duyệt lại từ id nhỏ nhất rồi loại các hồ sơ đã quẹt; Phase 2 bắt đầu từ vị trí đã xem |
 | R3 | Bulkhead ngăn swipe nghẽn chiếm hết kết nối làm chậm đọc chat | `s_r3_mixed.py`: đọc chat một mình, rồi cùng 48 client swipe vào hồ sơ nóng | p95 chat khi có swipe chia p95 chat một mình | Đo mức lan truyền của tải swipe sang chức năng khác dùng chung pool kết nối |
 | R4 | Push SSE loại bỏ request hỏi lại và giảm độ trễ nhận tin | `s_r4_chat.py`: 200 người; phần A polling mỗi 2 giây, phần B push | request mỗi giây; độ trễ từ POST đến sự kiện (chỉ Phase 2) | Phase 1 không có push nên chỉ đo phần polling; độ trễ tối đa của Phase 1 là chu kỳ polling (2 giây) |
-| R6 | Giới hạn tần suất chặn bot có token hợp lệ, không chặn người dùng thường, và bảo vệ người dùng thường khỏi tải của bot | `s_r6_bot.py`: 1 bot (4 client) chạy hết tốc độ **cùng lúc** với 16 client của 5.000 tài khoản thường; người dùng thường cũng được đo khi chạy một mình | tỷ lệ 429 của bot và của người dùng thường; p95 người dùng thường khi có bot chia p95 khi chạy một mình | Phase 1 không có giới hạn: bot dùng chung tài nguyên với người dùng thường |
+| R6 | Giới hạn tần suất chặn bot có token hợp lệ, không chặn người dùng thường, và bảo vệ người dùng thường khỏi tải của bot | `s_r6_bot.py`: 1 bot chạy hết tốc độ (4 và 16 kết nối) **cùng lúc** với 16 client của 5.000 tài khoản thường; người dùng thường cũng được đo khi chạy một mình | tỷ lệ 429 của bot và của người dùng thường; p95 người dùng thường khi có bot chia p95 khi chạy một mình | Phase 1 không có giới hạn: bot dùng chung tài nguyên với người dùng thường |
 | Tổng | Các cải tiến không làm hỏng nhau khi chạy cùng lúc | `s_mixed_final.py`: đọc chat, gợi ý, swipe trên hồ sơ nóng | RPS và p95 của từng loại | Kiểm tra hồi quy cuối |
 
 **Thí nghiệm bổ sung (tách riêng R3, tùy chọn).** Chạy `s_r3_mixed.py` trên Phase 2 với `--app.bulkhead.swipe.max-concurrent=1000` (bulkhead gần như không giới hạn) rồi so với mặc định (6). Cách này tách tác dụng riêng của bulkhead khỏi tác dụng của khóa theo cặp (R1), vì so sánh Phase 1 và Phase 2 gộp cả hai cải tiến.
@@ -91,13 +91,14 @@ python benchmark\phase2\compare.py > docs\results\comparison.md
 | H2 (R2) | Phase 2 giữ >= 0,5 RPS khi H=20.000 so với H=0, hơn Phase 1; thời gian SQL ở H=20.000 nhỏ hơn Phase 1 |
 | H3 (R3) | p95 chat khi có swipe nóng tăng <= 3 lần so với chạy một mình, và ít hơn Phase 1 |
 | H4 (R4) | Phase 2: p95 độ trễ push <= 100 ms |
-| H5 (R6) | Phase 2: bot bị 429 >= 95%, người dùng thường bị 429 <= 1%; Phase 1: bot không bị chặn (< 5%). Tác dụng bảo vệ (p95 người dùng thường khi có bot chia khi một mình) được báo cáo, không đặt ngưỡng đạt/không đạt vì chưa biết Phase 1 có bị ảnh hưởng không |
+| H5 (R6) | Phase 2: bot 16 kết nối bị 429 >= 95%, người dùng thường bị 429 <= 1% ở cả hai mức bot; Phase 1: bot không bị chặn (< 5%). Tác dụng bảo vệ (p95 người dùng thường khi có bot chia khi một mình) được báo cáo, không đặt ngưỡng đạt/không đạt vì chưa biết Phase 1 có bị ảnh hưởng không |
 
 Ngưỡng lấy theo mục tiêu thiết kế của từng cải tiến. **Cần nói thật trong báo cáo:** Phase 2 đã được đo thử một lượt (kết quả trong `docs/results/summary.md`) trước khi viết tài liệu này, nên các ngưỡng không phải là "đặt trước hoàn toàn". Điều được đặt trước là ngưỡng của **Phase 1** (chưa có số liệu nào) và cách so sánh.
 
 ## 6. Mối đe dọa tính hợp lệ (ghi trong báo cáo)
 - **Thay đổi thiết kế sau khi chạy thử Phase 1 (cần nêu thật).** Lần chạy thử 5 giây trên Phase 1 cho thấy kiểu lưu lượng Zipf (60% vào 10 hồ sơ) **không làm Phase 1 chậm đi** (RPS Zipf không thấp hơn RPS đều), vì 10 hồ sơ hot chưa đủ để nghẽn khóa. Kiểu lưu lượng có tranh chấp rõ nhất là một hồ sơ hot duy nhất, như báo cáo cục bộ của Phase 1. Vì vậy mình thêm kiểu `hot` và đổi tiêu chí H1 sang `hot`. Đây là thay đổi sau khi đã thấy một số liệu thử của Phase 1, không phải đặt trước hoàn toàn; kết quả Zipf vẫn được giữ và báo cáo.
 - **R6 phiên bản đầu đo bot và người dùng thường lần lượt, không đồng thời** nên không đo được tác dụng bảo vệ; phát hiện khi đọc kết quả Phase 1 và đã sửa (bot và người dùng thường chạy cùng lúc, kèm lần đo người dùng thường chạy một mình). Số R6 của Phase 2 đo trước khi sửa cần đo lại.
+- **Mức bot.** Với bot 4 kết nối, Phase 1 chỉ chậm đi khoảng 18% thông lượng người dùng thường (p95 gấp 1,18 lần, dao động 0,97 đến 1,66), nên tác dụng bảo vệ khó thấy; mình thêm mức bot 16 kết nối để có tải bất lợi hơn. Mức 16 chọn sau khi thấy số Phase 1 của mức 4.
 - **Làm nóng JVM.** Lần chạy thử cho thấy kịch bản đầu tiên của một phiên chậm hơn các kịch bản sau do JVM chưa nóng. `run_all.py` chạy một lượt làm nóng không ghi nhận trước các kịch bản, và thứ tự A B B A chia đều phần sai lệch còn lại.
 - **Bộ sinh tải cùng máy với ứng dụng và database**: tranh CPU, số tuyệt đối thấp hơn thực tế. So sánh vẫn công bằng vì cả hai bản cùng chịu điều kiện đó.
 - **Laptop**: nhiệt độ và chế độ nguồn làm số trôi dạt. Giảm bằng thứ tự A B B A, cắm sạc, và báo khoảng min-max.
