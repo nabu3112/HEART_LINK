@@ -15,4 +15,4 @@
 Các cải tiến không đo bằng tải mà kiểm bằng kiểm thử hành vi: R5 (`IdempotencyTests`), A1 (`ProductionConfigTests`), A2 (`PasswordBytesTests`), A3 (`MigrationTests`), A5 (`ChatLockTests`), A7 (`AsyncSseTests`), Health (`HealthControllerTests`).
 
 ## Cách đo Phase 1 để có cột đối chứng
-`git checkout phase1` (commit gốc của repo nhận bàn giao), chạy cùng script; script dùng REST nên không cần sửa.
+`git checkout <commit gốc trước [W4-T0]>` (cha của commit base), chạy cùng script; script dùng REST nên không cần sửa.
