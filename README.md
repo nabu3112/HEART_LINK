@@ -157,3 +157,24 @@ Lệnh thường dùng: `docker compose logs -f app` để xem log; `docker comp
 - Thiết kế database: [v1.1](heartlink/docs/Database-v1.1.pdf), [v1.0](heartlink/docs/Database-v1.0.pdf).
 - [Tài liệu đánh giá Phase 1 v1.0](heartlink/docs/Evaluation-Phase1-v1.0.pdf).
 - [Notebook benchmark trên Kaggle](heartlink/benchmark/heartlink_kaggle_bench.ipynb).
+
+
+## 8. Phase 2 – cải tiến kiến trúc và mã nguồn
+
+Mỗi cải tiến có một tài liệu theo cấu trúc *vấn đề – lý thuyết – vì sao hiệu quả – thực nghiệm – đánh đổi* trong [`docs/improvements/`](docs/improvements). Số đo gom ở [`docs/results/summary.md`](docs/results/summary.md).
+
+| Mã | Cải tiến | Mẫu trong slide |
+|---|---|---|
+| R1 | Khóa advisory theo cặp người dùng | ngoài slide |
+| R2 | Phân trang cursor + watermark `feed_state` | gần Index table |
+| R3 | Bulkhead cho đường swipe | Bulkhead |
+| R4 / A7 | Chat realtime qua SSE, ghi bất đồng bộ, `EventBus` (Redis) | ngoài slide |
+| R5 | `Idempotency-Key` cho swipe | Retry |
+| R6 | Token bucket + Circuit Breaker + nginx | Throttling, Gatekeeper/Offloading, Circuit Breaker |
+| A1 | Cấu hình production (bí mật qua biến môi trường, không mở cổng DB) | ngoài slide |
+| A2 | Mật khẩu giới hạn theo byte UTF-8 | ngoài slide |
+| A3 | Flyway migration thay `ddl-auto` | ngoài slide |
+| A5 | Kiểm tra quyền trước khi xin khóa hàng | ngoài slide |
+| Health | `/health/live`, `/health/ready` | Health Endpoint Monitoring |
+
+Chạy kiểm thử: `docker compose -f heartlink/docker-compose.test.yml up -d --wait`, rồi trong `heartlink/` chạy `HEARTLINK_DB_TESTS=true HEARTLINK_REDIS_TESTS=true ./mvnw test`. Chạy hai instance sau nginx: `docker compose up --build` (đặt `.env` từ `.env.example`).
