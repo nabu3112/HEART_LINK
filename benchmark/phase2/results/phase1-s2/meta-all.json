@@ -1,0 +1,11 @@
+{
+  "label": "phase1-s2",
+  "base": "http://localhost:8080",
+  "only": "all",
+  "duration": 30,
+  "failed": [],
+  "minutes": 47.8,
+  "python": "3.10.18",
+  "machine": "Windows-10-10.0.26300-SP0",
+  "finished": "2026-12-08 05:32:12"
+}
