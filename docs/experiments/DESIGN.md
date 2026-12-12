@@ -1,7 +1,8 @@
 # Thiết kế thực nghiệm so sánh trước và sau (Phase 1 và Phase 2)
 
 Mục tiêu: có số liệu **cùng máy, cùng dữ liệu, cùng script** cho hai bản của hệ thống, để trả lời từng cải tiến có thật sự hiệu quả không.
-Phase 1 là commit `6703b4f` (nhánh `main` của repo gốc). Phase 2 là bản có đủ các cải tiến R1 đến R6.
+Phase 1 là commit `6703b4f` (nhánh `main` của repo gốc). Phase 2 là bản có đủ các cải tiến R1 đến R6 (thẻ `phase2-code`).
+Kết quả đã đo và kết luận: [benchmark/REPORT.md](../../benchmark/REPORT.md); cách chạy rút gọn: [benchmark/README.md](../../benchmark/README.md).
 
 ## 1. Nguyên tắc
 1. **Một biến thay đổi duy nhất: bản build** (Phase 1 hay Phase 2). Mọi thứ khác giữ cố định (mục 2).
@@ -67,7 +68,7 @@ Chạy thử nhanh: thêm `--duration 15`. Ước lượng thời gian: khoảng
 **Tổng hợp:**
 
 ```powershell
-python benchmark\phase2\compare.py > docs\results\comparison.md
+cmd /c "set PYTHONIOENCODING=utf-8&& python benchmark\phase2\compare.py > docs\results\comparison.md"
 ```
 
 ## 4. Các thí nghiệm
@@ -107,3 +108,31 @@ Ngưỡng lấy theo mục tiêu thiết kế của từng cải tiến. **Cần
 - **R4** đo 200 người và 50 tin; Phase 1 chỉ có phần polling.
 - **Tầng 2** (Redis, hai instance, nginx) chưa đo tải.
 - **Chọn lọc dữ liệu**: nếu một phiên bị hỏng (ứng dụng báo lỗi, máy bị nhiễu), chạy lại và ghi lý do; không loại số liệu vì "không đẹp".
+- **Máy local chưa ghi cấu hình** (CPU, RAM, phiên bản Docker). Ghi bổ sung trước khi nộp (`Get-CimInstance Win32_Processor`).
+- **Kịch bản `hot` và R6 được thiết kế sau khi đã thấy một số Phase 1**: xem các gạch đầu dòng đầu của mục này; báo cáo phải nêu điều đó.
+- **Chi phí của Phase 2 chưa tách theo cải tiến**: RPS swipe khi tải hỗn hợp thấp hơn (0,59 local, 0,80 Kaggle), RPS gợi ý H=0 thấp hơn trên Kaggle (khoảng 0,55). Nguyên nhân chưa xác định; thí nghiệm tách biến đề xuất ở mục 4 (bulkhead 6 so với 1000) chưa chạy. Giả thuyết cho gợi ý H=0: R2 làm endpoint không còn chỉ đọc (có ghi `feed_state`).
+
+## 7. Lặp lại trên Kaggle và các hạn chế riêng
+
+Toàn bộ quy trình A B B A (2 phiên mỗi bản) được chạy lại độc lập trên Kaggle (Xeon 2,2 GHz, 4 vCPU, 32 GB; PostgreSQL 16.16 cài trực tiếp, không Docker; `-Xms1g -Xmx2g`, `shared_buffers=512MB`, 50.000 người dùng, mỗi cửa sổ đo 30 giây, làm nóng 5 giây). Notebook `benchmark/kaggle/heartlink_kaggle_ab.ipynb` là bản sửa từ notebook Kaggle của Phase 1 (S1 đến S7) cộng phần 13 chạy bộ script `benchmark/phase2`. Kết quả: `benchmark/kaggle/results/` (minh chứng và `comparison.md`), kết luận trong `benchmark/REPORT.md`.
+
+Hạn chế riêng của Kaggle (ghi trong báo cáo):
+- Hai phiên (`phase1-s1`, `phase2-s1`) chạy ở chế độ Commit, hai phiên (`phase2-s2`, `phase1-s2`) chạy tương tác (Run All) vì hàng đợi Commit bị kẹt.
+- S3 của notebook được sửa để thử lại tối đa 40 lần khi gặp 503 (Phase 2 có bulkhead). Vì vậy p95 của S3 không so được giữa hai bản; S3 chỉ chứng minh tính đúng (đủ 1.150 match, 0 deadlock, 0 vi phạm bất biến).
+- Giới hạn tần suất (R6) tắt ở S1 đến S7 và nhóm `core`; bật ở nhóm `r6`.
+- Kaggle có thể đặt các phiên lên máy vật lý khác nhau; hai phiên mỗi bản chưa đủ để kiểm định thống kê, bảng chỉ ghi cả hai giá trị và tỷ lệ median.
+- Không trộn số Kaggle và số local trong cùng một bảng.
+- Tiêu chí mục 5 áp dụng nguyên cho Kaggle, không nới sau khi thấy số: trên Kaggle H2 (0,43–0,47 so với ngưỡng 0,5) và H3 (4,6–4,9 lần so với ngưỡng 3) không đạt.
+
+## 8. Ánh xạ kịch bản với cải tiến
+
+| Kịch bản (local `benchmark/phase2`) | Kịch bản Kaggle tương ứng | Cải tiến đang đo | Loại bằng chứng |
+|---|---|---|---|
+| `s_r1_zipf.py` (hot) | S4 hot | R1 | Hiệu năng |
+| `s_r2_recommendations.py` | S1 | R2 | Hiệu năng |
+| `s_r3_mixed.py` | S6, harness R3 | R3 (cộng R1) | Hiệu năng |
+| `s_r4_chat.py` | S5, S7e | R4, A7 | Hiệu năng, mất sự kiện |
+| `s_r6_bot.py` | harness R6 | R6 | Hiệu năng, chặn bot |
+| `s_mixed_final.py` | S6 | Tất cả cùng lúc | Kiểm tra hồi quy |
+| (không có) | S3, S7d | R1, A5 | Chỉ kiểm tính đúng, không kiểm tốc độ |
+| Test đơn vị | | R5, A1, A2, A3, A5, A7, Health | Hành vi |

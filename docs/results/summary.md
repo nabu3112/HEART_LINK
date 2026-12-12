@@ -1,3 +1,5 @@
+> **Bảng dưới là lượt đo thử đầu tiên của Phase 2 (một bản, cột Phase 1 lấy từ báo cáo của máy khác), đã được thay bằng thực nghiệm A B B A cùng máy.** Số dùng trong báo cáo: [benchmark/REPORT.md](../../benchmark/REPORT.md) (local: [comparison.md](comparison.md); Kaggle: [benchmark/kaggle/results/comparison.md](../../benchmark/kaggle/results/comparison.md)). File này được giữ để lưu lịch sử và vì mục cuối ghi kết quả bộ kiểm thử.
+
 # Tổng hợp kết quả thực nghiệm Phase 2
 
 Mốc Phase 1 lấy từ báo cáo benchmark của nhóm Phase 1. Cột Phase 2 là số đo trên **một laptop Windows 11, JDK 24, PostgreSQL 16 trong Docker**

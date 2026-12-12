@@ -1,0 +1,114 @@
+# Luồng like hai chiều → match → SSE/chat → hủy match. Xem README mục 8 trước khi chạy.
+# Chọn môi trường "local" (docs/http-client.env.json). Đổi @run trước mỗi lần chạy vì email không được trùng.
+# Viết theo mã nguồn thẻ phase2-code; chưa được chạy thử tự động.
+@run = 001
+@password = Demo@123
+
+### 1. Health
+GET {{base}}/health/ready
+
+> {% client.test("ready", function() { client.assert(response.status === 200); client.assert(response.body.status === "UP"); }); %}
+
+### 2. Đăng ký A
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"demo-a-{{run}}@example.test","password":"{{password}}","name":"Demo A"}
+
+> {% client.test("register A", function() { client.assert(response.status === 201); client.global.set("aId", response.body.id); }); %}
+
+### 3. Đăng ký B
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"demo-b-{{run}}@example.test","password":"{{password}}","name":"Demo B"}
+
+> {% client.test("register B", function() { client.assert(response.status === 201); client.global.set("bId", response.body.id); }); %}
+
+### 4. Đăng nhập A
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"demo-a-{{run}}@example.test","password":"{{password}}"}
+
+> {% client.test("login A", function() { client.assert(response.status === 200); client.assert(!!response.body.access_token); client.global.set("aToken", response.body.access_token); }); %}
+
+### 5. Đăng nhập B
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"demo-b-{{run}}@example.test","password":"{{password}}"}
+
+> {% client.test("login B", function() { client.assert(response.status === 200); client.global.set("bToken", response.body.access_token); }); %}
+
+### 6. A like B: chưa match
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+
+{"target_id": {{bId}}, "action": "like"}
+
+> {% client.test("A likes B", function() { client.assert(response.status === 201); client.assert(response.body.matched === false); }); %}
+
+### 7. B like A: tạo match
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{bToken}}
+Content-Type: application/json
+
+{"target_id": {{aId}}, "action": "like"}
+
+> {% client.test("mutual like creates a match", function() { client.assert(response.status === 201); client.assert(response.body.matched === true); client.assert(response.body.match.with_user_id === client.global.get("aId")); client.global.set("matchId", response.body.match.id); }); %}
+
+### 8. B gửi lại cùng lượt like, không có Idempotency-Key: 409
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{bToken}}
+Content-Type: application/json
+
+{"target_id": {{aId}}, "action": "like"}
+
+> {% client.test("duplicate swipe", function() { client.assert(response.status === 409); client.assert(response.body.error.code === "ALREADY_SWIPED"); }); %}
+
+### 9. A thấy thông báo match
+GET {{base}}/api/v1/notifications?limit=20
+Authorization: Bearer {{aToken}}
+
+> {% client.test("match notification", function() { client.assert(response.status === 200); client.assert(response.body.items.length === 1); client.assert(response.body.items[0].type === "MATCH_CREATED"); client.assert(response.body.items[0].match_id === client.global.get("matchId")); }); %}
+
+### 10. (Tùy chọn) A mở SSE trong terminal khác để thấy message.created khi chạy bước 11:
+# curl.exe -N -H "Authorization: Bearer <aToken>" http://localhost:8080/api/v1/notifications/stream
+
+### 11. B gửi tin
+POST {{base}}/api/v1/matches/{{matchId}}/messages
+Authorization: Bearer {{bToken}}
+Content-Type: application/json
+
+{"content": "Chào bạn!"}
+
+> {% client.test("send message", function() { client.assert(response.status === 201); client.assert(response.body.sender_id === client.global.get("bId")); client.global.set("messageId", response.body.id); }); %}
+
+### 12. A lấy tin mới bằng after (cách client làm sau khi nhận message.created)
+GET {{base}}/api/v1/matches/{{matchId}}/messages?after=0&limit=20
+Authorization: Bearer {{aToken}}
+
+> {% client.test("incremental fetch", function() { client.assert(response.status === 200); client.assert(response.body.items.length === 1); client.assert(response.body.items[0].id === client.global.get("messageId")); }); %}
+
+### 13. after và before cùng lúc: 400
+GET {{base}}/api/v1/matches/{{matchId}}/messages?after=0&before=100
+Authorization: Bearer {{aToken}}
+
+> {% client.test("after with before", function() { client.assert(response.status === 400); }); %}
+
+### 14. A hủy match
+DELETE {{base}}/api/v1/matches/{{matchId}}
+Authorization: Bearer {{aToken}}
+
+> {% client.test("cancel match", function() { client.assert(response.status === 204); }); %}
+
+### 15. B gửi tin sau khi hủy: 404
+POST {{base}}/api/v1/matches/{{matchId}}/messages
+Authorization: Bearer {{bToken}}
+Content-Type: application/json
+
+{"content": "Còn đó không?"}
+
+> {% client.test("send after cancel", function() { client.assert(response.status === 404); client.assert(response.body.error.code === "MATCH_NOT_FOUND"); }); %}

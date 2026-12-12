@@ -1,0 +1,79 @@
+# R5: gửi lại swipe an toàn bằng Idempotency-Key. Xem README mục 8 trước khi chạy.
+# Chọn môi trường "local". Đổi @run và @key trước mỗi lần chạy (email và khóa không được trùng).
+# Viết theo mã nguồn thẻ phase2-code; chưa được chạy thử tự động.
+@run = 001
+@key = demo-key-001
+@password = Demo@123
+
+### 1. Đăng ký C
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"demo-c-{{run}}@example.test","password":"{{password}}","name":"Demo C"}
+
+> {% client.test("register C", function() { client.assert(response.status === 201); }); %}
+
+### 2. Đăng ký D
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"demo-d-{{run}}@example.test","password":"{{password}}","name":"Demo D"}
+
+> {% client.test("register D", function() { client.assert(response.status === 201); client.global.set("dId", response.body.id); }); %}
+
+### 3. Đăng nhập C
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"demo-c-{{run}}@example.test","password":"{{password}}"}
+
+> {% client.test("login C", function() { client.assert(response.status === 200); client.global.set("cToken", response.body.access_token); }); %}
+
+### 4. C like D với Idempotency-Key
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{cToken}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{"target_id": {{dId}}, "action": "like"}
+
+> {% client.test("first swipe", function() { client.assert(response.status === 201); client.global.set("swipeId", response.body.swipe_id); }); %}
+
+### 5. Gửi lại y hệt (giả lập mất phản hồi): cùng kết quả, không tạo swipe mới
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{cToken}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{"target_id": {{dId}}, "action": "like"}
+
+> {% client.test("replay returns the stored result", function() { client.assert(response.status === 201); client.assert(response.body.swipe_id === client.global.get("swipeId")); }); %}
+
+### 6. Cùng khóa nhưng đổi nội dung: 422
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{cToken}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{"target_id": {{dId}}, "action": "pass"}
+
+> {% client.test("key reused", function() { client.assert(response.status === 422); client.assert(response.body.error.code === "IDEMPOTENCY_KEY_REUSED"); }); %}
+
+### 7. Không có khóa, swipe trùng: 409 như Phase 1
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{cToken}}
+Content-Type: application/json
+
+{"target_id": {{dId}}, "action": "like"}
+
+> {% client.test("no key, duplicate", function() { client.assert(response.status === 409); client.assert(response.body.error.code === "ALREADY_SWIPED"); }); %}
+
+### 8. Khóa sai định dạng (chỉ cho phép A-Z a-z 0-9 _ -, dài 1 đến 64): 400
+POST {{base}}/api/v1/swipes
+Authorization: Bearer {{cToken}}
+Idempotency-Key: bad.key
+Content-Type: application/json
+
+{"target_id": {{dId}}, "action": "like"}
+
+> {% client.test("invalid key", function() { client.assert(response.status === 400); client.assert(response.body.error.code === "VALIDATION_ERROR"); }); %}

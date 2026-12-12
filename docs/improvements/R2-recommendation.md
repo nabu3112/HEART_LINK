@@ -15,16 +15,27 @@ Số liệu Phase 1 (Kaggle): H từ 0 lên 20.000 làm RPS giảm 2.038 → 170
 ## 3. Vì sao hiệu quả
 Chi phí mỗi lần gợi ý chỉ còn phụ thuộc số hồ sơ chưa quẹt phải xem để đủ 20, không phụ thuộc H. Với lịch sử "quẹt theo thứ tự id" (trường hợp xấu nhất của Phase 1) quãng cần quét bằng 0. Với lịch sử rải rác, mốc dừng ở khoảng trống đầu tiên và quãng quét còn lại ngắn hơn nhiều so với toàn bộ lịch sử. Tính đúng được giữ nguyên: truy vấn vẫn có `NOT EXISTS` nên hồ sơ đã quẹt ngoài thứ tự không bao giờ quay lại.
 
-## 4. Thực nghiệm (điền sau khi đo)
-`seed.py` (50.000 người dùng, 6 mức H, 16 tài khoản mỗi mức) rồi `s_r2_recommendations.py`; 8 client, ≥ 5 lần lặp.
-| H | RPS Phase 1 | RPS mới | Thời gian SQL Phase 1 (ms) | Thời gian SQL mới (ms) |
+## 4. Thực nghiệm
+`seed.py` (50.000 người dùng, 6 mức H, 16 tài khoản mỗi mức) rồi `s_r2_recommendations.py`; 8 client, 5 lần lặp mỗi phiên. Nguồn số: [benchmark/REPORT.md](../../benchmark/REPORT.md) (local: [comparison.md](../results/comparison.md); Kaggle: [comparison.md](../../benchmark/kaggle/results/comparison.md)). Thứ tự A B B A, 2 phiên mỗi bản; local ghi median (min-max), Kaggle ghi giá trị phiên s1; s2.
+
+Local, từng mức H (giá trị của phiên s1; s2):
+
+| H | RPS Phase 1 | RPS Phase 2 | SQL Phase 1 (ms) | SQL Phase 2 (ms) |
 |---|---|---|---|---|
-| 0 | 2.038 | _đo_ | 0,18 | _đo_ |
-| 1.000 | 1.449 | _đo_ | 0,87 | _đo_ |
-| 5.000 | 587 | _đo_ | 3,39 | _đo_ |
-| 10.000 | 331 | _đo_ | 7,45 | _đo_ |
-| 20.000 | 170 | _đo_ | 14,69 | _đo_ |
-Ghi thêm số block đọc (`EXPLAIN (ANALYZE, BUFFERS)`) và một kịch bản lịch sử rải rác. (Cột Phase 1 lấy từ báo cáo Kaggle; nên chạy lại baseline trên máy của nhóm để so cùng điều kiện.)
+| 0 | 565; 1.370 | 724; 746 | 0,39; 0,27 | 0,15; 0,16 |
+| 1.000 | 899; 1.281 | 606; 615 | 0,89; 0,77 | 0,34; 0,34 |
+| 5.000 | 578; 956 | 594; 592 | 3,26; 2,72 | 1,02; 0,94 |
+| 10.000 | 459; 731 | 560; 563 | 7,39; 4,65 | 1,74; 1,61 |
+| 20.000 | 354; 502 | 515; 512 | 11,90; 9,22 | 3,24; 3,22 |
+
+| Chỉ số | Nền | Phase 1 | Phase 2 |
+|---|---|---|---|
+| RPS(H=20.000) / RPS(H=0) | Local | 0,496 | 0,699 |
+| RPS(H=20.000) / RPS(H=0) | Kaggle | 0,12; 0,12 | 0,47; 0,43 |
+| SQL tại H=20.000 (ms) | Kaggle | 12,0; 11,5 | 3,95; 4,80 |
+| RPS tại H=0 | Kaggle | 1.834; 1.910 | 1.062; 1.088, ×0,57 |
+
+Thời gian SQL của Phase 2 vẫn tăng theo H nhưng chậm hơn nhiều (0,15 → 3,2 ms so với 0,3 → 10,6 ms). RPS Phase 1 trên local dao động mạnh giữa hai phiên. Tiêu chí H2 đạt trên local; trên Kaggle tỷ lệ 0,43–0,47 **không đạt** ngưỡng 0,5, dù gấp gần 4 lần Phase 1. Chưa đo kịch bản lịch sử rải rác.
 
 ## 5. Đánh đổi
 Thêm một bảng và một lần ghi (có điều kiện) mỗi lần gợi ý, nên endpoint không còn chỉ đọc (transaction không `readOnly`). Mốc chỉ hữu ích khi người dùng quẹt gần đúng thứ tự gợi ý, mà ứng dụng vốn gợi ý theo id nên điều này gần như luôn đúng. Chưa giải quyết thứ hạng gợi ý theo tuổi, vị trí, sở thích (ngoài phạm vi Phase 2 lần này).

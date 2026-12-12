@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heartlink API Preview</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui.css">
+  <style>
+    body { margin: 0; color: #172033; background: #fafbfc; font: 16px/1.5 Arial, sans-serif; }
+    header { padding: 24px max(24px, calc((100vw - 1440px)/2)); background: white; border-bottom: 1px solid #ddd; }
+    h1 { margin: 0 0 8px; font-size: 25px; }
+    p { margin: 8px 0; }
+    input { max-width: 100%; }
+    #status { color: #444; }
+    #status.error { color: #a11; }
+    #swagger-ui { max-width: 1460px; margin: auto; }
+    .authorize, .authorization__btn { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Heartlink API</h1>
+    <label for="spec-file">Chọn file <strong>heartlink/openapi.yaml</strong> (hoặc JSON): </label>
+    <input id="spec-file" type="file" accept=".yaml,.yml,.json,application/json">
+    <p id="status" role="status">Đang tải ../heartlink/openapi.yaml. Nếu mở bằng file://, hãy chọn file phía trên.</p>
+    <p>Trang chỉ để đọc, không gửi request. Gọi API thật bằng Swagger của ứng dụng: http://localhost:8080/swagger-ui/index.html</p>
+  </header>
+  <main id="swagger-ui"></main>
+  <script src="https://unpkg.com/swagger-ui-dist@5.21.0/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <script>
+    "use strict";
+    const status = document.getElementById("status");
+    function parse(text, name) {
+      if (/\.json$/i.test(name)) return JSON.parse(text);
+      if (!window.jsyaml) throw new Error("Không tải được bộ đọc YAML; kiểm tra Internet rồi mở lại trang.");
+      return window.jsyaml.load(text);
+    }
+    function show(spec, label) {
+      if (!window.SwaggerUIBundle) {
+        throw new Error("Không tải được Swagger UI. Kiểm tra Internet rồi mở lại trang.");
+      }
+      if (!spec || !spec.openapi || !spec.paths) {
+        throw new Error("File không phải đặc tả OpenAPI.");
+      }
+      window.apiPreview = SwaggerUIBundle({
+        spec: spec,
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        supportedSubmitMethods: [],
+        validatorUrl: null,
+        persistAuthorization: false,
+        docExpansion: "list",
+        displayRequestDuration: false,
+        requestInterceptor: function () {
+          throw new Error("Preview chỉ đọc; dùng Swagger của ứng dụng để gọi API thật.");
+        },
+        onComplete: function () {
+          document.querySelectorAll(".auth-wrapper").forEach(function (node) { node.remove(); });
+        }
+      });
+      const count = Object.values(spec.paths).reduce(function (n, path) {
+        return n + Object.keys(path).filter(function (method) {
+          return ["get", "post", "put", "patch", "delete"].includes(method);
+        }).length;
+      }, 0);
+      status.className = "";
+      status.textContent = label + " — " + count + " thao tác API.";
+    }
+    function failure(error) {
+      status.className = "error";
+      status.textContent = error.message;
+    }
+    document.getElementById("spec-file").addEventListener("change", async function (event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try { show(parse(await file.text(), file.name), file.name); }
+      catch (error) { failure(error); }
+    });
+    if (location.protocol !== "file:") {
+      fetch("../heartlink/openapi.yaml").then(function (response) {
+        if (!response.ok) throw new Error("Không đọc được ../heartlink/openapi.yaml; hãy chọn file thủ công.");
+        return response.text();
+      }).then(function (text) { show(parse(text, "openapi.yaml"), "heartlink/openapi.yaml"); }).catch(failure);
+    }
+    if (!window.SwaggerUIBundle) failure(new Error("Không tải được Swagger UI; kiểm tra Internet rồi mở lại trang."));
+  </script>
+</body>
+</html>

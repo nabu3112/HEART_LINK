@@ -1,0 +1,11 @@
+{
+  "label": "phase1-s2",
+  "base": "http://127.0.0.1:8080",
+  "only": "all",
+  "duration": 30,
+  "failed": [],
+  "minutes": 46.8,
+  "python": "3.13.18",
+  "machine": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "finished": "2026-12-11 06:46:50"
+}

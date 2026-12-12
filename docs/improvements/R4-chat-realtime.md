@@ -16,7 +16,17 @@ Phase 1 chat không có đẩy tin: client hỏi lại `GET /matches/{id}/messag
 
 ## 4. Thực nghiệm
 - `ChatRealtimeTests`: gửi tin → đúng một `message.created` tới người còn lại với payload đúng định dạng; người ngoài bị từ chối thì không phát gì; `after` trả tin mới theo thứ tự cũ → mới và rỗng khi đã đủ; `after` kèm `before` bị 400.
-- `benchmark/phase2/s_r4_chat.py`: so req/s của polling với số request nền khi dùng push, và độ trễ POST → sự kiện (p50, p95). Điền số đo vào `docs/results/summary.md`.
+- `benchmark/phase2/s_r4_chat.py` (200 người, 50 tin): so req/s của polling với push và đo độ trễ POST → sự kiện. Nguồn số: [benchmark/REPORT.md](../../benchmark/REPORT.md) (local: [comparison.md](../results/comparison.md); Kaggle: [comparison.md](../../benchmark/kaggle/results/comparison.md)). Thứ tự A B B A, 2 phiên mỗi bản; local ghi median (min-max), Kaggle ghi giá trị phiên s1; s2.
+
+| Chỉ số | Nền | Phase 1 | Phase 2 |
+|---|---|---|---|
+| Độ trễ POST → sự kiện, p50 (ms) | Local | không có push (tối đa 2.000 theo chu kỳ polling) | 8,1 (7-9,2) |
+| Độ trễ POST → sự kiện, p95 (ms) | Local | | 15,6 (12,3-18,8) |
+| Độ trễ p50 (ms); tin nhận được | Kaggle | không có push | 6,3; 6,0 — 50/50 |
+| Request khi polling 2 giây, 200 người (req/s) | Local | 93,3 | 95 |
+| Sự kiện SSE mất ở 3.000 kết nối (S5, trên 200) | Kaggle | 3; 7 | 0; 0 |
+
+Dòng polling đo cùng một cách trên cả hai bản (Phase 2 vẫn hỗ trợ polling); lợi ích là client dùng push thì không cần các request đó. Dòng S5 là bằng chứng cho ghi SSE bất đồng bộ (A7) nhiều hơn cho R4. Tiêu chí H4 (p95 <= 100 ms) đạt. Chưa đo 1.000 kết nối như báo cáo Phase 1; phần Redis hai instance chỉ kiểm bằng test.
 
 ## 5. Đánh đổi
 Mỗi người dùng đang online giữ một kết nối mở (đã bị chặn trần bởi rate limit SSE). Sự kiện không đảm bảo giao đúng một lần nên client vẫn phải gọi lại lịch sử khi kết nối lại.

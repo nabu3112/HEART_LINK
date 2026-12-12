@@ -1,0 +1,4 @@
+traffic,rps_median,p50_median,p95_median,p99_median
+uniform,1611.4,14.04,23.255,31.671
+zipf,1593.567,13.819,26.088,33.152
+hot,918.767,25.698,41.237,51.015
