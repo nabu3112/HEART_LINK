@@ -1,14 +1,13 @@
 # Heartlink — Backend ứng dụng hẹn hò, Phase 2
 
-Phase 2 cải tiến kiến trúc và mã nguồn của Heartlink Phase 1 (commit `6703b4f`). Bản cải tiến được đánh dấu bằng thẻ `phase2-code` (commit `8ae9b40`).
+Phase 2 cải tiến kiến trúc và mã nguồn của Heartlink Phase 1. Bản cải tiến được đánh dấu bằng thẻ `phase2-code`.
+
 README Phase 1 được giữ ở [docs/phase1/README.md](docs/phase1/README.md); báo cáo nghiệm thu hiệu năng ở [benchmark/REPORT.md](benchmark/REPORT.md).
 
-Backend ghép đôi: gợi ý hồ sơ, quẹt thích/bỏ qua, tạo match khi thích hai chiều, chat và thông báo thời gian thực.
-
 ## 1. Bài toán và phạm vi
-- Dịch vụ RESTful cho một ứng dụng hẹn hò gồm các phân hệ: xác thực và hồ sơ, gợi ý, quẹt, match, chat, thông báo.
+- Hệ thống cung cáp dịch vụ RESTful cho một ứng dụng hẹn hò gồm các chức năng: xác thực, hồ sơ, gợi ý, quẹt, ghép đôi, trò chuyện và thông báo.
 - Phase 1 đã có đủ nghiệp vụ. Phase 2 giữ nguyên nghiệp vụ và API, tập trung vào hiệu năng khi dữ liệu lớn và nhiều thao tác ghi đồng thời, độ tin cậy, bảo mật cấu hình và khả năng chạy nhiều instance.
-- Phạm vi: một database PostgreSQL; chạy một instance (mặc định) hoặc hai instance sau nginx, dùng Redis để chia sẻ sự kiện và giới hạn tần suất.
+- Phạm vi: Sử dụng một cơ sở dữ liệu PostgreSQL. Ứng dụng có thể chạy một instance theo cấu hình mặc định hoặc hai instance đặt sau Nginx. Khi chạy hai instance, Redis được dùng để chia sẻ sự kiện và áp dụng giới hạn tần suất dùng chung.
 
 | Tác nhân | Chức năng |
 | --- | --- |
@@ -47,26 +46,35 @@ Backend ghép đôi: gợi ý hồ sơ, quẹt thích/bỏ qua, tạo match khi 
 | Thành phần | Lựa chọn |
 | :--- | :--- |
 | Ngôn ngữ | Java 21 |
-| Framework | Spring Boot 4.1.1, Spring Security, SSE (`SseEmitter`) |
-| Truy cập dữ liệu | Spring Data JPA/Hibernate 7 (`ddl-auto=validate`), PostgreSQL advisory lock |
-| Cơ sở dữ liệu | PostgreSQL 16; schema do Flyway quản lý (V1 đến V4) |
+| Framework | Spring Boot 4.1.1, Spring Security, SSE |
+| Truy cập dữ liệu | Spring Data JPA/Hibernate 7, PostgreSQL advisory lock |
+| Cơ sở dữ liệu | PostgreSQL 16; schema do Flyway quản lý|
 | Độ tin cậy | Resilience4j (bulkhead swipe, circuit breaker cho Redis) |
 | Nhiều instance | Redis 7 (pub/sub sự kiện, token bucket bằng script Lua), nginx 1.27 |
 | Xác thực | JWT, BCrypt |
 | Build và đóng gói | Maven Wrapper, Docker, Docker Compose |
 | Đo tải | Python (`aiohttp`), notebook Kaggle |
 
-## 4. Kiến trúc
-`HTTP → nginx (2 instance) → rate limit filter → swipe bulkhead → JWT filter → Controller → Service → Repository → PostgreSQL`
+## 4. Kiến trúc dự án và tổ chức mã nguồn
+Dự án dùng kiến trúc monolithic: các chức năng đăng nhập, quẹt, match, chat và thông báo cùng chạy trong một ứng dụng Spring Boot, dùng chung một database PostgreSQL.
 
-Sự kiện: `Service → @TransactionalEventListener (sau commit) → EventBus (trong tiến trình hoặc Redis pub/sub) → hàng đợi SSE của từng kết nối → client`.
+Mã nguồn chia theo chức năng: `auth`, `user`, `recommendation`, `swipe`, `match`, `chat`, `notification`; phần dùng chung trong `common` (bảo mật, lỗi, health, bulkhead, cursor), `event`, `ratelimit`.
 
-- Monolith Spring Boot, mã chia theo chức năng: `auth`, `user`, `recommendation`, `swipe`, `match`, `chat`, `notification`; phần dùng chung trong `common` (bảo mật, lỗi, health, bulkhead, cursor), `event`, `ratelimit`.
-- Quẹt khóa theo **cặp** người dùng (`pg_advisory_xact_lock`) thay cho khóa hai dòng `users`: A–B và A–C chạy song song, A–B và B–A vẫn tuần tự nên chỉ tạo một match.
-- Swipe mới, match, hai thông báo và bản ghi idempotency cùng một transaction; lỗi thì rollback tất cả.
-- Gửi tin kiểm tra quyền trước, rồi mới khóa dòng match đến cuối transaction; hủy match dùng cùng dòng nên gửi sau khi hủy bị từ chối.
-- Ghi SSE bất đồng bộ: mỗi kết nối có hàng đợi tối đa 64 sự kiện; client không theo kịp bị ngắt và tự kết nối lại.
-- Không bật Redis thì dùng `InProcessEventBus` và bộ đếm trong bộ nhớ; Redis lỗi thì circuit breaker chuyển sang bộ đếm cục bộ.
+Luồng xử lý request bên trong ứng dụng:
+
+```text
+HTTP → nginx (2 instance) → rate limit filter → swipe bulkhead → JWT filter → Controller → Service → Repository → PostgreSQL
+```
+
+Quẹt khóa theo **cặp** người dùng (`pg_advisory_xact_lock`) thay cho khóa hai dòng `users`: A–B và A–C chạy song song, A–B và B–A vẫn tuần tự nên chỉ tạo một match.
+
+Swipe mới, match, hai thông báo và bản ghi idempotency cùng một transaction; lỗi thì rollback tất cả.
+
+Gửi tin kiểm tra quyền trước, rồi mới khóa dòng match đến cuối transaction; hủy match dùng cùng dòng nên gửi sau khi hủy bị từ chối.
+
+Ghi SSE bất đồng bộ: mỗi kết nối có hàng đợi tối đa 64 sự kiện; client không theo kịp bị ngắt và tự kết nối lại.
+
+Không bật Redis thì dùng `InProcessEventBus` và bộ đếm trong bộ nhớ; Redis lỗi thì circuit breaker chuyển sang bộ đếm cục bộ.
 
 ```text
 heartlink/
@@ -87,9 +95,9 @@ images/ER.png                        # Sơ đồ ER
 ```
 
 ## 5. Sơ đồ ER
-![Sơ đồ ER Phase 2](images/ER.png)
+![Sơ đồ ER Phase 2](images/ER.jpg)
 
-Sơ đồ vẽ từ schema thật sau khi áp V1 đến V4 lên PostgreSQL 16. V1 tái hiện 6 bảng của Phase 1; V2 thêm `ck_swipe_not_self` và `ck_match_ordered`; V3 thêm `feed_state` (mốc quét gợi ý, quan hệ 1–1 với `users`); V4 thêm `idempotency_keys`. Thiết kế database của Phase 1: [v1.1](heartlink/docs/Database-v1.1.pdf).
+Database bổ sung bảng `feed_state` để lưu mốc ID mà hệ thống đã quét đến khi tìm gợi ý cho từng `user_id`. Nhờ mốc này, lần truy vấn tiếp theo có thể tiếp tục tìm từ vị trí phù hợp thay vì quét lại từ đầu.
 
 ## 6. API
 
@@ -110,7 +118,7 @@ Các API nghiệp vụ cần header `Authorization: Bearer <access_token>`, tr�
 ### 6.2. Gợi ý, quẹt, match, chat và thông báo
 | Method | Đường dẫn | Quyền | Mục đích |
 | :--- | :--- | :--- | :--- |
-| GET | `/api/v1/recommendations?limit=20&cursor=` | Đăng nhập | Hồ sơ chưa quẹt; `cursor=next_cursor` để lấy trang tiếp |
+| GET | `/api/v1/recommendations?limit=20&cursor=` | Đăng nhập | Lấy hồ sơ chưa quẹt; `cursor=next_cursor` để lấy trang tiếp |
 | POST | `/api/v1/swipes` | Đăng nhập | `{"target_id": 2, "action": "like"}`; header tùy chọn `Idempotency-Key` |
 | GET | `/api/v1/matches?limit=20&offset=0` | Đăng nhập | Các match đang hoạt động |
 | DELETE | `/api/v1/matches/{id}` | Thành viên match | Hủy match |
@@ -186,10 +194,7 @@ Lệnh thường dùng: `docker compose logs -f app1`; `docker compose down` d�
 
 ## 8. Dùng thử tính năng và xem đặc tả API
 
-- Đặc tả OpenAPI: [heartlink/openapi.yaml](heartlink/openapi.yaml), gồm 12 thao tác của nhóm auth, gợi ý, quẹt, match, chat, thông báo, kể cả `cursor`, `Idempotency-Key`, `after` và sự kiện SSE. File chưa mô tả `/api/v1/users/me`, `/health/*` và các phản hồi `429`/`503`; xem bảng ở mục 6 hoặc Swagger của app.
-- Preview không gửi request: [docs/api-preview.html](docs/api-preview.html). Mở file rồi chọn `heartlink/openapi.yaml`, hoặc import vào [Swagger Editor](https://editor.swagger.io/).
-- Swagger UI của app (`/swagger-ui/index.html`) **không đọc `openapi.yaml`**: springdoc sinh đặc tả từ controller lúc chạy (`/v3/api-docs`), nên có đủ 16 endpoint của Phase 2, kể cả `/api/v1/users/me`, `/health/*`, header `Idempotency-Key` và tham số `after`. SSE (`/notifications/stream`) không xem được trong Swagger vì kết nối không kết thúc; dùng `curl.exe -N` như bước 5 dưới.
-- Trong Swagger: `Try it out → Execute`. Đăng nhập qua `POST /api/v1/auth/login`, copy riêng `access_token` vào **Authorize**.
+Đặc tả OpenAPI: [heartlink/openapi.yaml](heartlink/openapi.yaml), gồm 12 thao tác của nhóm auth, gợi ý, quẹt, match, chat, thông báo, kể cả `cursor`, `Idempotency-Key`, `after` và sự kiện SSE.
 
 Luồng demo trên database thử (dùng email mới và id thật trả về):
 
@@ -200,7 +205,7 @@ Luồng demo trên database thử (dùng email mới và id thật trả về):
 5. A mở `GET /api/v1/notifications/stream` (`curl.exe -N` kèm header Authorization) rồi B gửi `POST /api/v1/matches/{matchId}/messages`: A nhận sự kiện `message.created`, sau đó `GET …/messages?after=0` trả tin vừa gửi.
 6. A `DELETE /api/v1/matches/{id}` trả `204`; B gửi tin tiếp nhận `404 MATCH_NOT_FOUND`.
 
-Có thể chạy cùng luồng bằng IntelliJ HTTP Client: [demo match và chat](docs/match-chat-demo.http), [demo quẹt và retry](docs/swipe-retry-demo.http), môi trường `local` trong [docs/http-client.env.json](docs/http-client.env.json). Hai file này viết theo mã nguồn của thẻ `phase2-code` (DTO, controller, mã lỗi) nhưng **chưa được chạy thử**; đổi email trước mỗi lần chạy, và lưu ý giới hạn auth là 10 request rồi 1 request mỗi 5 giây cho mỗi địa chỉ.
+Có thể chạy cùng luồng bằng IntelliJ HTTP Client: [demo match và chat](docs/match-chat-demo.http), [demo quẹt và retry](docs/swipe-retry-demo.http), môi trường `local` trong [docs/http-client.env.json](docs/http-client.env.json).
 
 ## 9. Kiểm thử và xử lý lỗi
 
@@ -215,7 +220,7 @@ docker compose -f docker-compose.test.yml down
 
 Lệnh `test` đầu chỉ chạy test không cần hạ tầng. Test tích hợp dùng PostgreSQL `localhost:55432` và Redis `localhost:56379` do `docker-compose.test.yml` mở, bật bằng `HEARTLINK_DB_TESTS` và `HEARTLINK_REDIS_TESTS`; `HeartlinkApplicationTests` chỉ chạy khi đặt `HEARTLINK_FULL_CONTEXT=true`. Báo cáo ở `target/surefire-reports`. Lần chạy đầy đủ ghi trong [docs/results/summary.md](docs/results/summary.md): 92 test, 0 lỗi, 1 bỏ qua.
 
-| Kiểm thử | Kiểm tra gì |
+| Kiểm thử | Nội dung kiểm tra|
 | --- | --- |
 | `PairLockTests`, `SwipeServiceTests` | Khóa theo cặp; like ngược đồng thời tạo đúng một match |
 | `RecommendationServiceTests`, `RecommendationWatermarkTests` | Cursor, mốc `feed_state`, không gợi ý lại hồ sơ đã quẹt |
@@ -223,7 +228,7 @@ Lệnh `test` đầu chỉ chạy test không cần hạ tầng. Test tích hợ
 | `ChatRealtimeTests`, `AsyncSseTests`, `EventCodecTests`, `RedisEventBusTests` | `message.created`, `after`, hàng đợi SSE, sự kiện qua Redis |
 | `IdempotencyTests` | Gửi lại cùng khóa, khóa dùng lại cho nội dung khác, gửi đồng thời |
 | `RateLimitTests`, `RedisRateLimitTests` | Token bucket, `429` + `Retry-After`, circuit breaker khi Redis lỗi |
-| `ProductionConfigTests`, `PasswordBytesTests`, `MigrationTests`, `ChatLockTests`, `HealthControllerTests` | Bí mật bắt buộc, giới hạn 72 byte, ràng buộc CHECK, quyền trước khóa, health |
+| `ProductionConfigTests`, `PasswordBytesTests`, `MigrationTests`, `ChatLockTests`, `HealthControllerTests` | Cấu hình production, giới hạn mật khẩu 72 byte, ràng buộc database, quyền gửi tin trước khi khóa và trạng thái health.|
 | `Phase1ApiTests` | Hành vi API của Phase 1 vẫn giữ |
 
 Đo tải theo thứ tự A B B A trên máy local và trên Kaggle: [hướng dẫn chạy](benchmark/README.md), [báo cáo nghiệm thu](benchmark/REPORT.md).
