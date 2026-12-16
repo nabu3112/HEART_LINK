@@ -10,6 +10,8 @@
 - **Cả năm tiêu chí H1 đến H5 đạt trên local.** Trên Kaggle H1, H4, H5 đạt; **H2 và H3 không đạt đúng ngưỡng**: tỷ lệ RPS gợi ý H=20.000/H=0 là 0,43–0,47 (ngưỡng 0,5; Phase 1 là 0,12) và p95 chat tăng 4,6–4,9 lần khi có swipe nóng (ngưỡng 3 lần; Phase 1 là 10,2 lần).
 - Hai nền cùng chiều với R1, R2, R3, R4, R6. Phase 2 có chi phí đo được: RPS swipe khi tải hỗn hợp thấp hơn (0,59 lần local, 0,80 lần Kaggle) và RPS gợi ý khi lịch sử rỗng thấp hơn trên Kaggle (0,53 đến 0,57 lần).
 
+Biểu đồ của các bảng dưới đây: [docs/results/bieu-do.md](../docs/results/bieu-do.md).
+
 Kết luận chỉ áp dụng cho một instance, giới hạn tần suất tắt (trừ R6), dữ liệu tổng hợp 50.000 người dùng. Không suy ra sẵn sàng production.
 
 ## Môi trường và phương pháp

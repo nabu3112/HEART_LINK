@@ -235,7 +235,9 @@ Lệnh `test` đầu chỉ chạy test không cần hạ tầng. Test tích hợ
 
 ## 10. Cải tiến Phase 2
 
-Mỗi cải tiến có một tài liệu theo cấu trúc *vấn đề – lý thuyết – vì sao hiệu quả – thực nghiệm – đánh đổi* trong [docs/improvements/](docs/improvements).
+Mỗi cải tiến có một tài liệu theo cấu trúc *vấn đề – lý thuyết – vì sao hiệu quả – thực nghiệm – đánh đổi* trong [docs/improvements/](docs/improvements). Biểu đồ so sánh: [docs/results/bieu-do.md](docs/results/bieu-do.md).
+
+![Tổng quan](docs/results/charts/tong_quan_he_so.png)
 
 | Mã | Cải tiến | Mẫu trong slide | Kết quả chính |
 |---|---|---|---|
@@ -262,6 +264,7 @@ Cái giá đo được: RPS swipe khi tải hỗn hợp còn 0,59 lần (local) 
 | [docs/experiments/DESIGN.md](docs/experiments/DESIGN.md) | Thiết kế thực nghiệm A B B A, tiêu chí chấp nhận, mối đe dọa tính hợp lệ |
 | [benchmark/README.md](benchmark/README.md) | Cách chạy đo tải local và Kaggle |
 | [benchmark/REPORT.md](benchmark/REPORT.md) | Báo cáo nghiệm thu hiệu năng |
+| [docs/results/bieu-do.md](docs/results/bieu-do.md) | Biểu đồ so sánh Phase 1 và Phase 2 kèm bảng số (Kaggle A B B A) |
 | [docs/results/comparison.md](docs/results/comparison.md) | Bảng so sánh local do `compare.py` sinh |
 | [benchmark/kaggle/results/comparison.md](benchmark/kaggle/results/comparison.md) | Bảng so sánh Kaggle do `compare_kaggle.py` sinh |
 | [heartlink/openapi.yaml](heartlink/openapi.yaml), [docs/api-preview.html](docs/api-preview.html) | Đặc tả API và trang xem |
