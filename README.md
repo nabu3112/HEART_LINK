@@ -239,20 +239,20 @@ Mỗi cải tiến có một tài liệu theo cấu trúc *vấn đề – lý t
 
 ![Tổng quan](docs/results/charts/tong_quan_he_so.png)
 
-| Mã | Cải tiến | Mẫu trong slide | Kết quả chính |
-|---|---|---|---|
-| [R1](docs/improvements/R1-pair-lock.md) | Khóa advisory theo cặp người dùng | Ngoài slide | RPS swipe vào một hồ sơ nóng ×2,5 (local), ×2,0 (Kaggle) |
-| [R2](docs/improvements/R2-recommendation.md) | Cursor và mốc `feed_state` | Gần Index table | SQL gợi ý ở H=20.000 còn 0,31 lần (local), 0,37 lần (Kaggle) |
-| [R3](docs/improvements/R3-bulkhead.md) | Bulkhead cho swipe | Bulkhead | p95 đọc chat khi có swipe nóng còn 0,13 lần (local), 0,41 lần (Kaggle) |
-| [R4](docs/improvements/R4-chat-realtime.md) | Đẩy tin qua SSE, `after`, EventBus Redis | Ngoài slide | Độ trễ push p50 8,1 ms (local), 6,0 đến 6,3 ms (Kaggle) |
-| [R5](docs/improvements/R5-idempotency.md) | `Idempotency-Key` cho swipe | Retry | Kiểm bằng test |
-| [R6](docs/improvements/R6-throttling.md) | Token bucket, circuit breaker Redis, nginx | Throttling, Gateway Offloading, Circuit Breaker | Bot bị `429` từ 99,5% trở lên, người dùng thường 0% |
-| [A1](docs/improvements/A1-hardening.md) | Bí mật bắt buộc, không mở cổng database | Gần Gatekeeper | Kiểm bằng test |
-| [A2](docs/improvements/A2-password-bytes.md) | Mật khẩu giới hạn theo byte UTF-8 | Ngoài slide | Kiểm bằng test |
-| [A3](docs/improvements/A3-migration.md) | Flyway thay `ddl-auto=update`, ràng buộc CHECK | Khả năng triển khai | Kiểm bằng test |
-| [A5](docs/improvements/A5-lock-after-authz.md) | Kiểm tra quyền trước khi khóa match | Ngoài slide | Kiểm bằng test |
-| [A7](docs/improvements/A7-async-sse.md) | Ghi SSE bất đồng bộ, hàng đợi có giới hạn | Gần Queue-Based Load Leveling | 0 sự kiện mất ở 3.000 kết nối (Phase 1 mất 3 và 7 trên 200) |
-| [Health](docs/improvements/HEALTH-endpoint.md) | `/health/live`, `/health/ready` | Health Endpoint Monitoring | Kiểm bằng test |
+| Mã | Cải tiến | Kết quả chính |
+|---|---|---|
+| [R1](docs/improvements/R1-pair-lock.md) | Khóa advisory theo cặp người dùng | RPS swipe vào một hồ sơ nóng ×2,5 (local), ×2,0 (Kaggle) |
+| [R2](docs/improvements/R2-recommendation.md) | Cursor và mốc `feed_state` | SQL gợi ý ở H=20.000 còn 0,31 lần (local), 0,37 lần (Kaggle) |
+| [R3](docs/improvements/R3-bulkhead.md) | Bulkhead cho swipe | p95 đọc chat khi có swipe nóng còn 0,13 lần (local), 0,41 lần (Kaggle) |
+| [R4](docs/improvements/R4-chat-realtime.md) | Đẩy tin qua SSE, `after`, EventBus Redis | Độ trễ push p50 8,1 ms (local), 6,0 đến 6,3 ms (Kaggle) |
+| [R5](docs/improvements/R5-idempotency.md) | `Idempotency-Key` cho swipe | Kiểm bằng test |
+| [R6](docs/improvements/R6-throttling.md) | Token bucket, circuit breaker Redis, nginx | Bot bị `429` từ 99,5% trở lên, người dùng thường 0% |
+| [A1](docs/improvements/A1-hardening.md) | Bí mật bắt buộc, không mở cổng database | Kiểm bằng test |
+| [A2](docs/improvements/A2-password-bytes.md) | Mật khẩu giới hạn theo byte UTF-8 | Kiểm bằng test |
+| [A3](docs/improvements/A3-migration.md) | Flyway thay `ddl-auto=update`, ràng buộc CHECK | Kiểm bằng test |
+| [A5](docs/improvements/A5-lock-after-authz.md) | Kiểm tra quyền trước khi khóa match | Kiểm bằng test |
+| [A7](docs/improvements/A7-async-sse.md) | Ghi SSE bất đồng bộ, hàng đợi có giới hạn | 0 sự kiện mất ở 3.000 kết nối (Phase 1 mất 3 và 7 trên 200) |
+| [Health](docs/improvements/HEALTH-endpoint.md) | `/health/live`, `/health/ready`| Kiểm bằng test |
 
 Cái giá đo được: RPS swipe khi tải hỗn hợp còn 0,59 lần (local) và 0,80 lần (Kaggle); RPS gợi ý khi lịch sử rỗng thấp hơn trên Kaggle. Hạn chế đầy đủ ở [benchmark/REPORT.md](benchmark/REPORT.md).
 
