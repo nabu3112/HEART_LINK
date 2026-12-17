@@ -5,7 +5,7 @@
 ### 1.1. Vấn đề và nguyên nhân ở Phase 1
 
 Ở Phase 1, hệ thống **chưa triển khai cơ chế giới hạn tần suất yêu cầu (`Throttling`)**. \
-Xác thực JWT chỉ xác định danh tính người gọi chứ không giới hạn tần suất truy cập: các tác nhân tự động (bot) hoặc hành vi tấn công vét cạn mật khẩu có thể gửi hàng trăm đến hàng nghìn yêu cầu mỗi giây, chiếm dụng CPU, luồng xử lý ứng dụng và kết nối cơ sở dữ liệu PostgreSQL, làm suy giảm thời gian phản hồi đối với người dùng hợp lệ.
+Xác thực JWT chỉ xác định danh tính người gọi chứ không giới hạn tần suất truy cập: các tác nhân tự động (bot) có thể gửi hàng trăm đến hàng nghìn yêu cầu mỗi giây, chiếm dụng CPU, luồng xử lý ứng dụng và kết nối cơ sở dữ liệu PostgreSQL, làm suy giảm thời gian phản hồi đối với người dùng hợp lệ.
 
 
 
@@ -15,7 +15,7 @@ Heartlink Phase 2 triển khai **kiểm soát lưu lượng 3 lớp** phối h�
 
 #### Lớp 1: Giới hạn lưu lượng tầng biên tại `nginx`
 
-* Thiết lập ngưỡng **`200r/s burst=400 nodelay`** theo địa chỉ IP tại `heartlink/nginx/default.conf:2, 13–14` (`limit_req_status 429`) nhằm loại bỏ sớm lưu lượng đột biến trước khi chuyển tiếp tới tầng ứng dụng Spring Boot.
+* Thiết lập ngưỡng **`200r/s burst=400 nodelay`** theo địa chỉ IP nhằm loại bỏ sớm lưu lượng đột biến trước khi chuyển tiếp tới tầng ứng dụng Spring Boot.
 
 #### Lớp 2: Thuật toán Token Bucket nguyên tử trên Redis
 
@@ -119,7 +119,7 @@ var match = matches.findByIdForMessage(matchId).orElseThrow(this::notFound);
 | **Người dùng ngoài cuộc (C)** | Giữ hoặc xếp hàng chờ khóa `FOR UPDATE` trên dòng `match`, sau đó mới nhận mã `403` | Bị từ chối ngay tại Bước 1 bằng truy vấn đọc không khóa, trả về **`403`** trong `< 1 giây` |
 | **Thành viên hợp lệ (A, B)** | Bị trì hoãn theo hàng đợi khóa khi C gửi yêu cầu liên tục | Vượt qua Bước 1 và vào Bước 2 (`FOR UPDATE`), bảo toàn tính đúng khi hủy ghép đôi |
 
-* **Kiểm chứng hành vi:** `ChatLockTests` mô phỏng một giao dịch đang giữ khóa `FOR UPDATE` trên bản ghi `matches`; người dùng ngoài cuộc gọi `send` vẫn bị từ chối (`ApiException` `403`) trong `< 1 giây` thay vì bị treo chờ khóa.
+
 * **Đánh đổi:** Mỗi tin nhắn hợp lệ phát sinh thêm một truy vấn đọc nhẹ theo khóa chính `findById` trước khi khóa dòng; chi phí này không đáng kể so với rủi ro nghẽn khóa do truy cập trái phép.
 
 ---
@@ -154,8 +154,6 @@ public boolean isValid(CharSequence value, ConstraintValidatorContext context) {
 Mọi mật khẩu có độ dài vượt quá `72` byte bị `MethodArgumentNotValidException` từ chối ngay tại Controller và trả về **`400 Bad Request` (`VALIDATION_ERROR`)**.
 
 ### 3.3. Kết quả kiểm chứng (`PasswordBytesTests`)
-
-* **Kết quả kiểm thử hành vi (`PasswordBytesTests.java`, thực thi độc lập không cần DB/Docker):**
 
 | Đầu vào mật khẩu | Kích thước UTF-8 (byte) | Kết quả Phase 1 | Kết quả Phase 2 |
 | ----- | ---: | ----- | ----- |
