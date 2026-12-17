@@ -97,7 +97,7 @@ var match = matches.findByIdForMessage(matchId).orElseThrow(this::notFound);
 requireParticipant(match, userId);
 ```
 
-Do `matchId` là số nguyên tự tăng có thể suy đoán, người dùng ngoài cuộc C (sở hữu JWT hợp lệ) khi gửi yêu cầu liên tục tới `POST /api/v1/matches/{matchId}/messages` vẫn khiến PostgreSQL cấp phát hoặc xếp hàng khóa dòng `matches` trước khi tầng ứng dụng trả về mã `403`, gây chậm trễ cho các tin nhắn hợp lệ của A và B.
+Khi người dùng ngoài cuộc C (sở hữu JWT hợp lệ) khi gửi yêu cầu liên tục tới `POST /api/v1/matches/{matchId}/messages` vẫn khiến PostgreSQL cấp phát hoặc xếp hàng khóa dòng `matches` trước khi tầng ứng dụng trả về mã `403`, gây chậm trễ cho các tin nhắn hợp lệ của A và B.
 
 ### 2.2. Giải pháp cải tiến ở Phase 2
 
